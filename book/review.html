@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="../favicon-16.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <title>Lapilli Stones — Review Your Games</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --gold: #c9a84c; --gold-lt: #e8d5a3; --stone: #1a1510; --cream: #f5efe0;
+    }
+    body {
+      background: var(--stone); color: var(--cream);
+      font-family: 'EB Garamond', Georgia, serif;
+      font-size: 1.1rem; line-height: 1.7;
+      max-width: 760px; margin: 0 auto; padding: 2.5rem 1rem 3rem;
+    }
+    h1 { font-family: Georgia, serif; color: var(--gold-lt); letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+    .tagline { color: var(--gold); opacity: 0.6; font-size: 0.85rem; margin-bottom: 1.4rem; }
+    h2 { color: var(--gold); font-size: 1.15rem; margin: 2.2rem 0 0.6rem; letter-spacing: 0.04em; }
+    h3 { color: var(--gold-lt); font-weight: normal; font-size: 1.02rem; margin: 0 0 0.4rem; }
+    p { margin-bottom: 1rem; color: #ddd0bc; }
+    a { color: var(--gold); }
+    strong { color: var(--cream); }
+    .muted { opacity: 0.7; font-size: 0.95rem; }
+    .small { font-size: 0.9rem; opacity: 0.8; }
+
+    #drop {
+      border: 1.5px dashed rgba(201, 168, 76, 0.55); border-radius: 10px;
+      padding: 2rem 1.2rem; text-align: center; cursor: pointer;
+      background: rgba(201, 168, 76, 0.04); transition: background 0.15s, border-color 0.15s;
+    }
+    #drop:hover, #drop.over { background: rgba(201, 168, 76, 0.12); border-color: var(--gold); }
+    #drop .big { color: var(--gold-lt); font-size: 1.05rem; }
+    #drop .sub { font-size: 0.88rem; opacity: 0.7; margin-top: 0.4rem; }
+    #drop:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+    #loadMsg { font-size: 0.95rem; margin: 0.9rem 0 0.2rem; min-height: 1.2em; }
+    #whoWrap { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; margin: 1rem 0 0.5rem; }
+    label.lbl { font-size: 0.8rem; color: var(--gold); opacity: 0.8; letter-spacing: 0.04em; }
+    select, button {
+      font: inherit; font-size: 0.98rem; color: var(--cream);
+      background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 168, 76, 0.5);
+      border-radius: 7px; padding: 0.35rem 0.9rem; cursor: pointer;
+    }
+    select option { color: #111; }
+    button#run { color: var(--gold-lt); }
+    button:hover:not(:disabled) { background: rgba(201, 168, 76, 0.16); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+    table.rev { width: 100%; border-collapse: collapse; margin: 0.4rem 0 1rem; font-size: 0.98rem; }
+    table.rev th, table.rev td { text-align: right; padding: 0.3rem 0.5rem; border-bottom: 1px solid rgba(201, 168, 76, 0.18); }
+    table.rev th:first-child, table.rev td:first-child { text-align: left; }
+    table.rev th { color: var(--gold); font-weight: normal; font-size: 0.82rem; letter-spacing: 0.03em; }
+    ul.rev { margin: 0 0 1rem 1.1rem; }
+    ul.rev li { margin-bottom: 0.35rem; color: #ddd0bc; }
+    ul.rev.small li { margin-bottom: 0.2rem; }
+    em { color: var(--gold-lt); font-style: italic; }
+
+    .example {
+      border: 1px solid rgba(201, 168, 76, 0.25); border-radius: 8px;
+      padding: 1rem 1.2rem; margin: 0.8rem 0 1.2rem; background: rgba(201, 168, 76, 0.04);
+    }
+    svg.diagram {
+      display: block; width: 100%; max-width: 420px; height: auto; margin: 0.6rem 0 0.2rem;
+      border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    .footer { margin-top: 2.5rem; font-size: 0.85rem; opacity: 0.6; }
+    details.help { margin: 1.4rem 0; }
+    details.help summary { cursor: pointer; color: var(--gold-lt); font-size: 0.98rem; }
+    details.help p { font-size: 0.95rem; margin-top: 0.6rem; }
+  </style>
+</head>
+<body>
+  <h1>Review Your Games</h1>
+  <p class="tagline">What your own games have been trying to tell you</p>
+
+  <p>Feed this page your Lapilli Stones game export, or a Pente.org export,
+  and it reads every game from your side of the board: how often you win
+  first versus second, how your losses actually ended, the wins that were
+  sitting on the board when you played elsewhere, and — move by move — where
+  each loss was really decided.</p>
+
+  <p class="muted">Everything happens in this browser. Your games are read on
+  your own machine and never uploaded anywhere.</p>
+
+  <div id="drop" tabindex="0" role="button" aria-label="Choose game files or a ZIP to review">
+    <div class="big">Drop your games here, or click to choose</div>
+    <div class="sub">A <code>.zip</code> of games, or individual <code>.lapilli</code> / Pente.org files</div>
+  </div>
+  <input id="file" type="file" accept=".zip,.lapilli,.pgn,.txt,text/plain,application/zip" multiple hidden>
+
+  <p id="loadMsg" aria-live="polite"></p>
+
+  <div id="whoWrap" hidden>
+    <label class="lbl" for="who">YOU ARE</label>
+    <select id="who" aria-label="Which player are you?"></select>
+    <button type="button" id="run" disabled>Analyze my games</button>
+  </div>
+
+  <div id="report"></div>
+
+  <details class="help">
+    <summary>Where do I get my games?</summary>
+    <p><strong>Lapilli Stones:</strong> export your games from the app — you'll
+    get a <code>.zip</code> of <code>.lapilli</code> files. Drop the whole zip
+    in; you don't need to unpack it.</p>
+    <p><strong>Pente.org:</strong> use the game-database search for your
+    username with the seat set to <em>either</em>, so both the games you opened
+    and the games you answered are included, and download the result.</p>
+    <p>You can also drop in individual game files, or a mix. The page figures
+    out which player is you (it defaults to <em>You</em> for Lapilli games and
+    to the name that appears in the most games for Pente.org), and you can
+    change that with the menu above before analyzing.</p>
+  </details>
+
+  <details class="help">
+    <summary>What the terms mean, and what this does and doesn't prove</summary>
+    <p>A <strong>win</strong> is five in a row <em>or</em> capturing five pairs;
+    both are checked exactly, and a single move that captures several pairs at
+    once is counted. A <strong>savable</strong> loss is one where a single move
+    would have survived the very move you lost on. <strong>Forced, but
+    preventable</strong> means you were already one move from losing when you
+    moved, but a move on your previous turn would have stopped the fork. These
+    are <em>one- and two-ply</em> facts, found by trying the moves out on the
+    real rules — not a deep search. A loss can have been lost earlier than this
+    trace can prove, and it says so when that is the case.</p>
+  </details>
+
+  <p class="footer"><a href="index.html">The Reader's Shelf</a> &nbsp;·&nbsp;
+  <a href="board.html">Practice board</a> &nbsp;·&nbsp;
+  <a href="../index.html">Lapilli Stones</a> — the game that outlived a volcano.</p>
+
+  <script src="rules.js?v=1"></script>
+  <script src="review.js?v=1"></script>
+</body>
+</html>
