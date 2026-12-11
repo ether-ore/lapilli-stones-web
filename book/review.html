@@ -41,6 +41,7 @@
 
     #loadMsg { font-size: 0.95rem; margin: 0.9rem 0 0.2rem; min-height: 1.2em; }
     #whoWrap { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; margin: 1rem 0 0.5rem; }
+    #whoWrap[hidden] { display: none; }
     label.lbl { font-size: 0.8rem; color: var(--gold); opacity: 0.8; letter-spacing: 0.04em; }
     select, button {
       font: inherit; font-size: 0.98rem; color: var(--cream);
@@ -75,6 +76,13 @@
     details.help summary { cursor: pointer; color: var(--gold-lt); font-size: 0.98rem; }
     details.help p { font-size: 0.95rem; margin-top: 0.6rem; }
     #reportTools { margin: 1.3rem 0 0.2rem; }
+    #workbook { padding: 1rem 1.1rem; margin-bottom: 1rem; border: 1px solid #77633c; border-radius: 9px; }
+    #workbook h2 { margin: 0 0 0.3rem; }
+    #workbook p { margin: 0.35rem 0; }
+    #workbook button { margin: 0.4rem 0.25rem 0.2rem 0; }
+    #openBook { background: var(--gold-lt); color: var(--stone); }
+    body.studying { padding: 0; max-width: none; background: #faf8f0; }
+    #bookView[hidden] { display: none !important; }
     .reportmeta { font-size: 0.9rem; opacity: 0.7; margin-bottom: 0.6rem; }
 
     @media print {
@@ -98,6 +106,7 @@
   </style>
 </head>
 <body>
+  <div id="reviewContent">
   <h1>Review Your Games</h1>
   <p class="tagline">What your own games have been trying to tell you</p>
 
@@ -125,6 +134,13 @@
   </div>
 
   <div id="reportTools" hidden>
+    <section id="workbook" aria-labelledby="bookTitle">
+      <h2 id="bookTitle">Your coaching workbook</h2>
+      <p id="bookSummary"></p>
+      <button type="button" id="openBook">Open workbook</button>
+      <button type="button" id="saveBook">Download workbook (HTML)</button>
+      <p class="small" id="bookHelp">Try a move, check the answer, or play out the position on the practice board. Open the saved HTML in a browser to study offline or print exercises as a PDF.</p>
+    </section>
     <button type="button" id="printBtn">Print / Save as PDF</button>
     <button type="button" id="csvBtn">Download data (CSV)</button>
     <button type="button" id="jsonBtn">Download data (JSON)</button>
@@ -160,10 +176,13 @@
   </details>
 
   <p class="footer"><a href="index.html">The Reader's Shelf</a> &nbsp;·&nbsp;
-  <a href="board.html">Practice board</a> &nbsp;·&nbsp;
+  <a id="practiceBoard" href="board.html">Practice board</a> &nbsp;·&nbsp;
   <a href="../index.html">Lapilli Stones</a> — the game that outlived a volcano.</p>
 
-  <script src="rules.js?v=1"></script>
-  <script src="review.js?v=3"></script>
+  </div>
+  <div id="bookView" hidden></div>
+  <script src="rules.js?v=2"></script>
+  <script src="workbook.js?v=1"></script>
+  <script src="review.js?v=5"></script>
 </body>
 </html>
