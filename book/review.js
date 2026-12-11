@@ -73,6 +73,37 @@
     return out;
   }
 
+  // How many of `me`'s pairs the opponent can capture in one move right now
+  // (the pattern OPP ME ME EMPTY). Each distinct pair counted once. This is
+  // "your capture exposure" -- a port of the reference engine's
+  // capturable_pairs_of.
+  const _DIRS8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+  function capturablePairsOf(board, me) {
+    const foe = other(me);
+    const seen = new Set();
+    let count = 0;
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (at(board, r, c) !== me) continue;
+        for (const [dr, dc] of _DIRS8) {
+          const ar = r + dr, ac = c + dc;           // the second ME
+          if (!onBoard(ar, ac) || at(board, ar, ac) !== me) continue;
+          const ends = [[r - dr, c - dc, r + 2 * dr, c + 2 * dc],
+                        [r + 2 * dr, c + 2 * dc, r - dr, c - dc]];
+          for (const [br, bc, cr, cc] of ends) {
+            if (onBoard(br, bc) && onBoard(cr, cc)
+                && at(board, br, bc) === foe && at(board, cr, cc) === EMPTY) {
+              const a = idx(r, c), b = idx(ar, ac);
+              const key = Math.min(a, b) * 400 + Math.max(a, b);
+              if (!seen.has(key)) { seen.add(key); count++; }
+            }
+          }
+        }
+      }
+    }
+    return count;
+  }
+
   // Empty points where `who`, moving now, immediately wins.
   function winPoints(pos, who) {
     const foe = other(who);
@@ -318,29 +349,43 @@
     const seat = { first: { W: 0, L: 0 }, second: { W: 0, L: 0 } };
     const endWin = new Map(), endLoss = new Map();
     const lossAnatomy = new Map();
-    const capRace = { win: [], loss: [] };   // [capsFor - capsAgainst] style collected below
     const capFor = { win: [], loss: [] }, capAgainst = { win: [], loss: [] };
     let totalPairsLost = 0;
     const missedLost = [], missedWon = [];
     const blame = { savable: [], forcedPrevent: [], forcedDeep: [], captureOut: [] };
+    const firstCapWins = [], firstCapLosses = [], exposureAvgs = [];
+    const byDay = new Map();
+    const gate = { read: 0, consistent: 0, headerOnly: 0, inconsistent: [], capMismatch: [] };
+    const perGame = [];
 
     const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+    const median = (a) => {
+      if (!a.length) return null;
+      const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+      return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+    };
+    const round2 = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : '');
 
     for (const g of games) {
       const meColor = seatColor(g.meSeat);
       const opp = other(meColor);
       const won = g.resultWinnerSeat === g.meSeat;
 
-      // one replay for record / capture race / missed wins / loss anatomy
+      // one replay for record / capture race / missed wins / loss anatomy /
+      // capture-exposure timing / the validation gate
       let pos = { board: emptyBoard(), caps: { [WHITE]: 0, [BLACK]: 0 } };
       let engWinner = null, engReason = null;
       let s0Before = [], myLast = null;
+      let thisMissed = 0, firstCap = null;
+      const expSamples = [];
       for (let i = 0; i < g.points.length; i++) {
         const mover = (i % 2 === 0) ? WHITE : BLACK;
         const [r, c] = g.points[i].rc;
         if (mover === meColor && engWinner === null) {
           const mywp = winPoints(pos, meColor);
           if (mywp.length && !mywp.includes(idx(r, c))) {
+            thisMissed++;
             const rec = { gid: g.name, ply: i + 1,
                           win: squareName((mywp[0] / SIZE) | 0, mywp[0] % SIZE),
                           played: g.points[i].square, seat: g.meSeat };
@@ -348,9 +393,15 @@
           }
           s0Before = winPoints(pos, opp);
           myLast = idx(r, c);
+          expSamples.push(capturablePairsOf(pos.board, meColor));
         }
         const res = playSim(pos, r, c, mover);
+        if (g.points[i].noted) {           // Lapilli records captures; confirm them
+          const took = res.taken.map(([a, b]) => squareName(a, b)).sort().join(',');
+          if (took !== g.points[i].noted.slice().sort().join(',')) gate.capMismatch.push(g.name + ' @' + (i + 1));
+        }
         pos = { board: res.board, caps: res.caps };
+        if (mover === opp && res.taken.length > 0 && firstCap === null) firstCap = i + 1;
         if (engWinner === null && res.winner !== null) { engWinner = res.winner; engReason = res.reason; }
       }
 
@@ -360,6 +411,18 @@
       const cf = pos.caps[meColor], ca = pos.caps[opp];
       capFor[won ? 'win' : 'loss'].push(cf); capAgainst[won ? 'win' : 'loss'].push(ca);
       totalPairsLost += ca;
+
+      const expAvg = expSamples.length ? mean(expSamples) : 0;
+      exposureAvgs.push(expAvg);
+      if (firstCap !== null) (won ? firstCapWins : firstCapLosses).push(firstCap);
+      const day = byDay.get(g.date) || { W: 0, L: 0 };
+      day[won ? 'W' : 'L'] += 1; byDay.set(g.date, day);
+      gate.read++;
+      if (engWinner !== null) {
+        const hw = g.resultWinnerSeat;
+        if (hw === null || engWinner === seatColor(hw)) gate.consistent++;
+        else gate.inconsistent.push(g.name);
+      } else gate.headerOnly++;
 
       if (!won) {
         if (engWinner === opp && engReason === 'five') {
@@ -372,6 +435,7 @@
       }
 
       // blame trace: only decisively-coded losses confirmed lost on the board
+      let thisBucket = '';
       const decisiveLoss = g.resultWinnerSeat !== null && g.resultWinnerSeat !== g.meSeat;
       if (decisiveLoss) {
         const tr = traceLoss(g, meColor);
@@ -384,20 +448,37 @@
                         blamePly: tr.blamePly, blamedMove: tr.blamedMove,
                         missedSave: tr.missedSave, missedSaveKind: tr.missedSaveKind,
                         missedSavePly: tr.missedSavePly, meColor };
-          if (tr.winReason === 'captures') blame.captureOut.push(rec);
-          else if (tr.pnr) (tr.preventable ? blame.forcedPrevent : blame.forcedDeep).push(rec);
-          else blame.savable.push(rec);
+          if (tr.winReason === 'captures') { blame.captureOut.push(rec); thisBucket = 'capture-out'; }
+          else if (tr.pnr) {
+            if (tr.preventable) { blame.forcedPrevent.push(rec); thisBucket = 'forced-preventable'; }
+            else { blame.forcedDeep.push(rec); thisBucket = 'forced-deep'; }
+          } else { blame.savable.push(rec); thisBucket = 'savable'; }
         }
       }
+
+      perGame.push({
+        game: g.name, format: g.format, date: g.date, seat: g.meSeat,
+        opponent: g.meSeat === 'first' ? g.second : g.first,
+        result: g.resultWinnerSeat || '', won: won ? 1 : 0, plies: g.points.length,
+        engine_winner: engWinner === WHITE ? 'first' : engWinner === BLACK ? 'second' : '',
+        engine_reason: engReason || 'abandoned',
+        caps_for: cf, caps_against: ca, missed_wins: thisMissed,
+        first_cap_against_ply: firstCap === null ? '' : firstCap,
+        avg_exposure: round2(expAvg), loss_type: thisBucket,
+      });
     }
 
-    const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
     const n = games.length;
     const wins = seat.first.W + seat.second.W, losses = seat.first.L + seat.second.L;
     const five = blame.savable.length + blame.forcedPrevent.length + blame.forcedDeep.length;
     const findable = blame.savable.length + blame.forcedPrevent.length;
     const saveKinds = new Map();
     for (const r of blame.savable) bump(saveKinds, r.missedSaveKind || 'unknown');
+    const session = { single: { W: 0, L: 0 }, multi: { W: 0, L: 0 } };
+    for (const [, c] of byDay) {
+      const b = (c.W + c.L) === 1 ? session.single : session.multi;
+      b.W += c.W; b.L += c.L;
+    }
 
     return {
       meName, n, wins, losses, seat,
@@ -408,6 +489,11 @@
         lossFor: mean(capFor.loss), lossAgainst: mean(capAgainst.loss),
         totalPairsLost,
       },
+      captureTiming: {
+        firstWins: median(firstCapWins), firstLosses: median(firstCapLosses),
+        avgExposure: mean(exposureAvgs),
+      },
+      session, gate, perGame,
       missedLost, missedWon,
       blame: {
         decisive: five + blame.captureOut.length, five,
@@ -497,6 +583,7 @@ function require_ui(A) {
 
   let loadedGames = [];     // normalized games
   let skipped = 0;
+  let lastRes = null;       // last analysis result, for the data exports
 
   const drop = $('drop'), fileInput = $('file'), status = $('loadMsg');
   const whoWrap = $('whoWrap'), whoSel = $('who'), runBtn = $('run'), report = $('report');
@@ -551,6 +638,38 @@ function require_ui(A) {
   }
 
   $('printBtn').addEventListener('click', () => window.print());
+
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function toCSV(rows) {
+    if (!rows.length) return '';
+    const cols = Object.keys(rows[0]);
+    const cell = (v) => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
+  }
+  function exportJSON(res) {
+    return JSON.stringify({
+      subject: res.meName, games: res.n, wins: res.wins, losses: res.losses,
+      seat: res.seat, endedWins: res.endWin, endedLosses: res.endLoss,
+      lossAnatomy: res.lossAnatomy, capture: res.capture, captureTiming: res.captureTiming,
+      session: res.session, missedWinsInLosses: res.missedLost, missedWinsInWins: res.missedWon,
+      blame: { decisive: res.blame.decisive, five: res.blame.five, savable: res.blame.savable,
+               forcedPreventable: res.blame.forcedPrevent, forcedDeep: res.blame.forcedDeep,
+               captureOut: res.blame.captureOut, findable: res.blame.findable },
+      validation: { read: res.gate.read, consistent: res.gate.consistent,
+                    endedOffBoard: res.gate.headerOnly, inconsistent: res.gate.inconsistent,
+                    captureNoteMismatches: res.gate.capMismatch },
+      perGame: res.perGame,
+    }, null, 2);
+  }
+  $('csvBtn').addEventListener('click', () => { if (lastRes) download('lapilli-review.csv', toCSV(lastRes.perGame), 'text/csv'); });
+  $('jsonBtn').addEventListener('click', () => { if (lastRes) download('lapilli-review.json', exportJSON(lastRes), 'application/json'); });
+
   drop.addEventListener('click', () => fileInput.click());
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
   fileInput.addEventListener('change', () => ingestFiles(fileInput.files));
@@ -565,6 +684,7 @@ function require_ui(A) {
     setTimeout(() => {
       try {
         const res = A.analyzeAll(loadedGames, me);
+        lastRes = res;
         report.innerHTML = renderReport(res);
         $('reportTools').hidden = false;
         setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${esc(me)}.`);
@@ -626,6 +746,10 @@ function require_ui(A) {
     const total = res.n;
     H.push(`<p class="reportmeta">Game review for <strong>${esc(res.meName)}</strong>`
       + ` · ${total} game${total === 1 ? '' : 's'} · ${new Date().toLocaleDateString()}</p>`);
+    const gt = res.gate, gIssues = gt.inconsistent.length + gt.capMismatch.length;
+    H.push(`<p class="reportmeta">${gt.read} read · ${gt.consistent} consistent with the recorded result`
+      + ` · ${gt.headerOnly} ended without an on-board result (resignation/timeout)`
+      + (gIssues ? ` · <strong>${gIssues} inconsistencies</strong>` : ` · no inconsistencies`) + `.</p>`);
     H.push(`<h2>Your record</h2>`);
     H.push(`<p><strong>${res.wins}</strong> wins · <strong>${res.losses}</strong> losses`
       + ` across <strong>${total}</strong> game${total === 1 ? '' : 's'}`
@@ -644,6 +768,13 @@ function require_ui(A) {
       + `<strong>${f2(res.capture.winAgainst)}</strong>. In games you lost, you took `
       + `<strong>${f2(res.capture.lossFor)}</strong> and lost <strong>${f2(res.capture.lossAgainst)}</strong>. `
       + `Total pairs you lost to capture: <strong>${res.capture.totalPairsLost}</strong>.</p>`);
+
+    const ct = res.captureTiming;
+    H.push(`<h2>Capture exposure and timing</h2>`);
+    H.push(`<p>On average <strong>${f2(ct.avgExposure)}</strong> of your pairs were sitting capturable `
+      + `on the board at the start of your turns. Your first pair tends to fall around move `
+      + `<strong>${ct.firstWins == null ? '—' : ct.firstWins}</strong> in games you win, and move `
+      + `<strong>${ct.firstLosses == null ? '—' : ct.firstLosses}</strong> in games you lose (median).</p>`);
 
     H.push(`<h2>Wins you had on the board and didn't take</h2>`);
     H.push(`<p>In games you went on to <strong>lose</strong>: <strong>${res.missedLost.length}</strong>. `
@@ -673,6 +804,15 @@ function require_ui(A) {
 
     if (b.examples.savable) H.push(example('A savable loss', b.examples.savable));
     if (b.examples.forcedPrevent) H.push(example('A forced-but-preventable loss', b.examples.forcedPrevent));
+
+    const sg = res.session, sT = sg.single.W + sg.single.L, mT = sg.multi.W + sg.multi.L;
+    H.push(`<h2>One game at a time, or many?</h2>`);
+    H.push(`<p class="muted">A rough proxy for focus: how you do on days you played a single game `
+      + `versus days you played several.</p>`);
+    H.push(`<table class="rev"><tr><th></th><th>games</th><th>won</th><th>lost</th><th>win rate</th></tr>`
+      + `<tr><td>Days with one game</td><td>${sT}</td><td>${sg.single.W}</td><td>${sg.single.L}</td><td>${pct(sg.single.W, sT)}%</td></tr>`
+      + `<tr><td>Days with several games</td><td>${mT}</td><td>${sg.multi.W}</td><td>${sg.multi.L}</td><td>${pct(sg.multi.W, mT)}%</td></tr>`
+      + `</table>`);
     return H.join('\n');
   }
 
