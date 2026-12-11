@@ -5,7 +5,11 @@
 // Notation matches the book and the app: columns A-T without I,
 // rows 1-19 counted from the bottom, the centre point is K10.
 
-(function () {
+(function (createRules) {
+  const rules = createRules();
+  if (typeof module !== 'undefined' && module.exports) module.exports = rules;
+  if (typeof window !== 'undefined') window.LapilliRules = rules;
+})(function createRules() {
   'use strict';
 
   const SIZE = 19;
@@ -164,11 +168,10 @@
     return { positions };
   }
 
-  const rules = {
+  return {
+    createRules,
     SIZE, COLS, EMPTY, BLACK, WHITE, DIRECTIONS,
     emptyBoard, at, onBoard, other, squareName, parseSquare, placeAndCapture,
     encodePosition, decodePosition, parseGame, replayGame,
   };
-  if (typeof module !== 'undefined' && module.exports) module.exports = rules;
-  if (typeof window !== 'undefined') window.LapilliRules = rules;
-})();
+});

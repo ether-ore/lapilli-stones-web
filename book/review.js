@@ -11,17 +11,14 @@
 // "where was this loss decided" trace. Nothing here searches deeper than
 // two plies, and it never claims to.
 
-(function () {
+// The downloaded workbook embeds this same pure engine to check a reader's
+// own moves offline, including defenses other than the selected example.
+function createReviewTactics(R) {
   'use strict';
-
-  const R = (typeof window !== 'undefined' && window.LapilliRules)
-    || (typeof require === 'function' ? require('./rules.js') : null);
-  const { SIZE, COLS, emptyBoard, at, onBoard, other, squareName, parseSquare,
-          placeAndCapture, parseGame, encodePosition } = R;
+  const { SIZE, at, onBoard, other, placeAndCapture } = R;
   const WHITE = R.WHITE, BLACK = R.BLACK, EMPTY = R.EMPTY;
   const CAPTURE_WIN = 5;                 // captured pairs needed to win
   const AXES = [[0, 1], [1, 0], [1, 1], [1, -1]];
-  const seatColor = (seat) => (seat === 'first' ? WHITE : BLACK);
   const idx = (r, c) => r * SIZE + c;
 
   // ---- engine primitives (operate on a position {board, caps}) ----
@@ -182,6 +179,16 @@
     return [...cand].sort((a, b) => a - b);
   }
 
+  // Return a concrete refutation, or null if no reply forces the loss.
+  function forcingReply(pos, me, opp, first = []) {
+    for (const oi of new Set([...first, ...emptyPoints(pos.board)])) {
+      if (pos.board[oi] !== EMPTY) continue;
+      const after = playSim(pos, (oi / SIZE) | 0, oi % SIZE, opp);
+      if (after.winner === opp || lostInOne(after, me, opp)) return oi;
+    }
+    return null;
+  }
+
   // Not yet one-move-lost. Return [true, move] if some move leaves you safe
   // against every opponent reply; [false, null] if the opponent can force you
   // one-move-lost next turn. Exact to two plies.
@@ -196,16 +203,7 @@
       if (afterMe.winner === me) return [true, mi];
       const pm = { board: afterMe.board, caps: afterMe.caps };
       if (winPoints(pm, opp).length) continue;
-      let safe = true;
-      for (const oi of new Set([...replies, ...emptyPoints(pm.board)])) {
-        if (pm.board[oi] !== EMPTY) continue;
-        const orr = (oi / SIZE) | 0, oc = oi % SIZE;
-        const afterOpp = playSim(pm, orr, oc, opp);
-        if (afterOpp.winner === opp || lostInOne({ board: afterOpp.board, caps: afterOpp.caps }, me, opp)) {
-          safe = false; break;
-        }
-      }
-      if (safe) return [true, mi];
+      if (forcingReply(pm, me, opp, replies) === null) return [true, mi];
     }
     return [false, null];
   }
@@ -222,6 +220,21 @@
     }
     return [null, null];
   }
+
+  return { makesFive, playSim, nearEmpties, winPoints, forkSquares, lostInOne,
+    forkPreventable, forcingReply, findSave, capturablePairsOf, emptyPoints, idx };
+}
+
+(function () {
+  'use strict';
+  const R = (typeof window !== 'undefined' && window.LapilliRules)
+    || (typeof require === 'function' ? require('./rules.js') : null);
+  const { SIZE, COLS, WHITE, BLACK, EMPTY, emptyBoard, at, other, squareName,
+          parseSquare, parseGame, encodePosition } = R;
+  const { makesFive, playSim, nearEmpties, winPoints, forkSquares, lostInOne,
+          forkPreventable, findSave, capturablePairsOf, emptyPoints, idx } = createReviewTactics(R);
+  const seatColor = (seat) => (seat === 'first' ? WHITE : BLACK);
+  const nameAt = (i) => squareName(Math.floor(i / SIZE), i % SIZE);
 
   // ---- parsing (both export formats -> one shape) ----
 
@@ -433,7 +446,7 @@
     const blame = { savable: [], forcedPrevent: [], forcedDeep: [], captureOut: [] };
     const firstCapWins = [], firstCapLosses = [], exposureAvgs = [];
     const byDay = new Map();
-    const perGame = [];
+    const perGame = [], lessons = [];
 
     const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
     const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
@@ -450,16 +463,28 @@
       const won = g.resultWinnerSeat === g.meSeat;
       const lost = g.resultWinnerSeat !== null && g.resultWinnerSeat !== undefined && !won;
       const outcome = won ? 'W' : lost ? 'L' : g.resultStatus;
+      const decisions = new Map();
+      // One exercise per decision. An immediate win takes priority over a
+      // second label for the same move. File names need not be unique.
+      function lesson(kind, ply, before, answer, color = meColor) {
+        if (decisions.has(ply)) return;
+        const position = encodePosition({ board: before.board, captures: before.caps, color });
+        decisions.set(ply, { game: perGame.length, kind, ply, position, answer,
+          played: g.points[ply - 1].square, reply: g.points[ply]?.square || null });
+      }
 
       // one replay for record / capture race / missed wins / loss anatomy /
       // capture-exposure timing / the validation gate
       let pos = { board: emptyBoard(), caps: { [WHITE]: 0, [BLACK]: 0 } };
       let engWinner = null, engReason = null;
       let thisMissed = 0, firstCap = null;
+      let lastDecision, beforeFinish;
       const expSamples = [];
       for (let i = 0; i < g.points.length; i++) {
         const mover = (i % 2 === 0) ? WHITE : BLACK;
         const [r, c] = g.points[i].rc;
+        if (i === g.points.length - 2) lastDecision = pos;
+        if (i === g.points.length - 1) beforeFinish = pos;
         if (mover === meColor && engWinner === null) {
           const mywp = winPoints(pos, meColor);
           if (mywp.length && !mywp.includes(idx(r, c))) {
@@ -468,6 +493,7 @@
                           win: squareName((mywp[0] / SIZE) | 0, mywp[0] % SIZE),
                           played: g.points[i].square, seat: g.meSeat };
             if (won || lost) (won ? missedWon : missedLost).push(rec);
+            lesson('win', rec.ply, pos, rec.win);
           }
           expSamples.push(capturablePairsOf(pos.board, meColor));
         }
@@ -498,6 +524,34 @@
       if (decisiveLoss) {
         const tr = traceLoss(g, meColor);
         if (tr.winner === opp) {
+          if (tr.preventMove) {
+            lesson('prevent', tr.blamePly, tr.pnr.previous, tr.preventMove);
+          } else if (tr.pnr) {
+            // No verified escape in the search window. Switch sides and
+            // teach the winning move without inventing an earlier defense.
+            lesson('finish', g.points.length, beforeFinish, g.points.at(-1).square, opp);
+          } else if (lastDecision) {
+            if (tr.missedSave) {
+              lesson(tr.missedSaveKind, tr.missedSavePly, lastDecision, tr.missedSave);
+            } else {
+              // A loss by captures can also be preventable. Sometimes the
+              // player's last stone *created* the opponent's winning pair.
+              const [save, kind] = findSave(lastDecision, meColor, opp);
+              if (winPoints(lastDecision, opp).length && save !== null) {
+                lesson(kind, g.points.length - 1, lastDecision, nameAt(save));
+              } else {
+                const target = idx(...g.points.at(-1).rc);
+                for (const i of new Set([target, ...emptyPoints(lastDecision.board)])) {
+                  if (lastDecision.board[i] !== EMPTY) continue;
+                  const next = playSim(lastDecision, Math.floor(i / SIZE), i % SIZE, meColor);
+                  if (next.winner === meColor || !winPoints(next, opp).length) {
+                    lesson('exposure', g.points.length - 1, lastDecision, nameAt(i));
+                    break;
+                  }
+                }
+              }
+            }
+          }
           const rec = { gid: g.name, seat: g.meSeat, opp: g.meSeat === 'first' ? g.second : g.first,
                         winReason: tr.winReason, plies: g.points.length,
                         pnrPly: tr.pnr ? tr.pnr.ply : null, pnrOppWin: tr.pnr ? tr.pnr.oppWin : null,
@@ -521,6 +575,7 @@
         } else bump(lossAnatomy, 'off-board result / no on-board finish');
       }
 
+      lessons.push(...decisions.values());
       perGame.push({
         game: g.name, format: g.format, date: g.date, seat: g.meSeat,
         opponent: g.meSeat === 'first' ? g.second : g.first,
@@ -562,7 +617,7 @@
         firstWins: median(firstCapWins), firstLosses: median(firstCapLosses),
         avgExposure: mean(exposureAvgs),
       },
-      session, gate, perGame,
+      session, gate, perGame, lessons,
       missedLost, missedWon,
       blame: {
         decisive: five + blame.captureOut.length, five,
@@ -729,6 +784,7 @@
   };
 
   const api = {
+    createReviewTactics, createRules: R.createRules,
     SIZE, COLS, WHITE, BLACK, EMPTY, makesFive, playSim, nearEmpties, winPoints,
     forkSquares, lostInOne, forkPreventable, findSave, traceLoss, timelineTail,
     headersOf, detectFormat, parseAny, pickMe, playerTally, validateGame, analyzeAll,
@@ -754,6 +810,7 @@ function require_ui(A) {
   let loadedGames = [];     // normalized games
   let skipped = 0;
   let lastRes = null;       // last analysis result, for the data exports
+  let closeWorkbook = null, reviewScroll = 0;
   let importVersion = 0;    // only the latest selection may publish state
 
   const drop = $('drop'), fileInput = $('file'), status = $('loadMsg');
@@ -762,6 +819,7 @@ function require_ui(A) {
   function setStatus(msg) { status.textContent = msg; }
 
   function clearResult() {
+    if (closeWorkbook) { backToReview(); closeWorkbook(); closeWorkbook = null; }
     lastRes = null;
     report.innerHTML = '';
     $('reportTools').hidden = true;
@@ -878,11 +936,48 @@ function require_ui(A) {
                     inferred: res.gate.inferred, rejected: res.gate.rejected,
                     endedOffBoard: res.gate.headerOnly, inconsistent: res.gate.inconsistent,
                     captureNoteMismatches: res.gate.capMismatch },
-      perGame: res.perGame,
+      perGame: res.perGame, lessons: res.lessons,
     }, null, 2);
   }
   $('csvBtn').addEventListener('click', () => { if (lastRes) download('lapilli-review.csv', toCSV(lastRes.perGame), 'text/csv'); });
   $('jsonBtn').addEventListener('click', () => { if (lastRes) download('lapilli-review.json', exportJSON(lastRes), 'application/json'); });
+
+  function showWorkbook(res) {
+    const count = res.lessons.length, finishes = res.lessons.filter(l => l.kind === 'finish').length;
+    $('bookSummary').textContent = count
+      ? count + (count === 1 ? ' exercise' : ' exercises') + ' from your games · '
+        + (count - finishes) + ' decisions to revisit · ' + finishes + ' opponent finishes to spot.'
+      : 'No missed wins or on-board losses to practice in this selection.';
+    $('openBook').hidden = $('saveBook').hidden = $('bookHelp').hidden = !count;
+  }
+  function backToReview() {
+    $('bookView').hidden = true;
+    $('reviewContent').hidden = false;
+    document.body.classList.remove('studying');
+    window.scrollTo(0, reviewScroll);
+    $('openBook').focus({ preventScroll: true });
+  }
+  function workbook(save) {
+    if (!lastRes?.lessons.length) return;
+    try {
+      const board = $('practiceBoard').href;
+      if (save) {
+        const destination = $('practiceBoard').dataset?.permanent || board;
+        download('lapilli-coaching-workbook.html', window.LapilliWorkbook.build(lastRes, A, destination), 'text/html');
+      } else {
+        if (!closeWorkbook) closeWorkbook = window.LapilliWorkbook.mount(
+          $('bookView'), lastRes, A, board, backToReview, () => workbook(true));
+        reviewScroll = window.scrollY;
+        $('reviewContent').hidden = true;
+        document.body.classList.add('studying');
+        $('bookView').hidden = false;
+        window.scrollTo(0, 0);
+        $('bookView').shadowRoot.getElementById('back').focus({ preventScroll: true });
+      }
+    } catch (error) { setStatus('Could not create the workbook. ' + error.message); }
+  }
+  $('openBook').addEventListener('click', () => workbook(false));
+  $('saveBook').addEventListener('click', () => workbook(true));
 
   drop.addEventListener('click', () => fileInput.click());
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
@@ -908,6 +1003,7 @@ function require_ui(A) {
         const res = A.analyzeAll(games, me);
         lastRes = res;
         report.innerHTML = renderReport(res);
+        showWorkbook(res);
         $('reportTools').hidden = false;
         setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${me}.`
           + (res.gate.rejected.length ? ` Excluded ${res.gate.rejected.length} invalid record(s); see the report.` : ''));

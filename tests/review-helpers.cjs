@@ -128,12 +128,15 @@ function uiHarness() {
     remove() {}
   }
   const elements = {};
-  for (const id of ['drop', 'file', 'loadMsg', 'whoWrap', 'who', 'run', 'report', 'printBtn', 'csvBtn', 'jsonBtn', 'reportTools'])
+  for (const id of ['drop', 'file', 'loadMsg', 'whoWrap', 'who', 'run', 'report', 'printBtn', 'csvBtn', 'jsonBtn', 'reportTools',
+                    'openBook', 'saveBook', 'bookSummary', 'bookHelp', 'practiceBoard'])
     elements[id] = new Element(id);
+  elements.practiceBoard.href = 'https://example.org/book/board.html';
   const timers = [], downloads = [];
   const context = { require, module: { exports: {} }, console,
     document: { getElementById: (id) => elements[id], createElement: (tag) => new Element(tag), body: new Element('body') },
-    window: { LapilliRules: R, print() {} }, Blob, Response, TextDecoder, TextEncoder, DecompressionStream,
+    window: { LapilliRules: R, LapilliWorkbook: require('../book/workbook.js'), print() {} },
+    Blob, Response, TextDecoder, TextEncoder, DecompressionStream,
     URL: { createObjectURL: (blob) => { downloads.push(blob); return 'blob:test'; }, revokeObjectURL() {} },
     setTimeout: (callback) => timers.push(callback) };
   vm.createContext(context);
