@@ -74,19 +74,40 @@
     details.help { margin: 1.4rem 0; }
     details.help summary { cursor: pointer; color: var(--gold-lt); font-size: 0.98rem; }
     details.help p { font-size: 0.95rem; margin-top: 0.6rem; }
+    #reportTools { margin: 1.3rem 0 0.2rem; }
+    .reportmeta { font-size: 0.9rem; opacity: 0.7; margin-bottom: 0.6rem; }
+
+    @media print {
+      body { background: #fff; color: #111; max-width: none; padding: 0.4in; font-size: 11pt; line-height: 1.5; }
+      h1 { color: #4a3a12; }
+      h2 { color: #6b531b; border-bottom: 1px solid #ccc; padding-bottom: 2px; break-after: avoid; }
+      h3 { color: #333; }
+      p, li { color: #222; }
+      strong { color: #000; }
+      em { color: #333; font-style: italic; }
+      .muted, .small, .reportmeta { color: #444; opacity: 1; }
+      a { color: #111; text-decoration: none; }
+      .tagline, .intro, #drop, #file, #loadMsg, #whoWrap, #reportTools,
+        details.help, .footer { display: none !important; }
+      table.rev th { color: #555; }
+      table.rev th, table.rev td { border-bottom: 1px solid #ccc; }
+      ul.rev li { color: #222; }
+      .example { border: 1px solid #bbb; background: #f7f7f7; break-inside: avoid; }
+      svg.diagram { max-width: 340px; box-shadow: none; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
   <h1>Review Your Games</h1>
   <p class="tagline">What your own games have been trying to tell you</p>
 
-  <p>Feed this page your Lapilli Stones game export, or a Pente.org export,
+  <p class="intro">Feed this page your Lapilli Stones game export, or a Pente.org export,
   and it reads every game from your side of the board: how often you win
   first versus second, how your losses actually ended, the wins that were
   sitting on the board when you played elsewhere, and — move by move — where
   each loss was really decided.</p>
 
-  <p class="muted">Everything happens in this browser. Your games are read on
+  <p class="muted intro">Everything happens in this browser. Your games are read on
   your own machine and never uploaded anywhere.</p>
 
   <div id="drop" tabindex="0" role="button" aria-label="Choose game files or a ZIP to review">
@@ -101,6 +122,10 @@
     <label class="lbl" for="who">YOU ARE</label>
     <select id="who" aria-label="Which player are you?"></select>
     <button type="button" id="run" disabled>Analyze my games</button>
+  </div>
+
+  <div id="reportTools" hidden>
+    <button type="button" id="printBtn">Print / Save as PDF</button>
   </div>
 
   <div id="report"></div>
@@ -137,6 +162,6 @@
   <a href="../index.html">Lapilli Stones</a> — the game that outlived a volcano.</p>
 
   <script src="rules.js?v=1"></script>
-  <script src="review.js?v=1"></script>
+  <script src="review.js?v=2"></script>
 </body>
 </html>

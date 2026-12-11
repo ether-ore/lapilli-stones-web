@@ -550,6 +550,7 @@ function require_ui(A) {
       + (skipped ? ` (${skipped} file(s) weren't game records)` : '') + '.');
   }
 
+  $('printBtn').addEventListener('click', () => window.print());
   drop.addEventListener('click', () => fileInput.click());
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
   fileInput.addEventListener('change', () => ingestFiles(fileInput.files));
@@ -565,6 +566,7 @@ function require_ui(A) {
       try {
         const res = A.analyzeAll(loadedGames, me);
         report.innerHTML = renderReport(res);
+        $('reportTools').hidden = false;
         setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${esc(me)}.`);
       } catch (e) {
         setStatus('Analysis error: ' + e.message);
@@ -622,6 +624,8 @@ function require_ui(A) {
   function renderReport(res) {
     const H = [];
     const total = res.n;
+    H.push(`<p class="reportmeta">Game review for <strong>${esc(res.meName)}</strong>`
+      + ` · ${total} game${total === 1 ? '' : 's'} · ${new Date().toLocaleDateString()}</p>`);
     H.push(`<h2>Your record</h2>`);
     H.push(`<p><strong>${res.wins}</strong> wins · <strong>${res.losses}</strong> losses`
       + ` across <strong>${total}</strong> game${total === 1 ? '' : 's'}`
