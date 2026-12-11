@@ -6,8 +6,7 @@
 // and never uploaded anywhere.
 //
 // The rules live in rules.js (shared with the practice board). The threat
-// and blame analysis below is a faithful port of the project's validated
-// Python engine: one-ply exact win/fork detection by direct simulation
+// and blame analysis below uses one-ply win/fork detection by direct simulation
 // (captures included, multi-pair captures included), and a one-/two-ply
 // "where was this loss decided" trace. Nothing here searches deeper than
 // two plies, and it never claims to.
@@ -53,9 +52,7 @@
     return { board, caps, taken, winner, reason };
   }
 
-  // Empty points 8-adjacent to a `who` stone. A five-completing point and a
-  // fork-creating point are always adjacent to an existing `who` stone, so
-  // this is an exact candidate set, not a heuristic.
+  // Empty points 8-adjacent to a `who` stone, used for move ordering.
   function nearEmpties(board, who) {
     const out = new Set();
     for (let r = 0; r < SIZE; r++) {
@@ -108,22 +105,27 @@
   function winPoints(pos, who) {
     const foe = other(who);
     const pts = [];
-    if (pos.caps[who] === 0) {
-      // No single move can win by capture from zero pairs: only five matters.
-      for (const i of nearEmpties(pos.board, who)) {
-        const r = (i / SIZE) | 0, c = i % SIZE;
-        const b = pos.board.slice(); b[i] = who;
-        if (makesFive(b, r, c, who)) pts.push(i);
-      }
-      return pts.sort((a, b) => a - b);
-    }
-    const cand = nearEmpties(pos.board, who);
-    for (const i of nearEmpties(pos.board, foe)) cand.add(i);
-    for (const i of cand) {
+    for (const i of emptyPoints(pos.board)) {
       const r = (i / SIZE) | 0, c = i % SIZE;
-      if (playSim(pos, r, c, who).winner === who) pts.push(i);
+      // Captures remove only enemy stones, so they cannot change the mover's
+      // five through this point. Count every capture ray, even from zero pairs.
+      if (makesFive(pos.board, r, c, who)) { pts.push(i); continue; }
+      let pairs = pos.caps[who];
+      for (const [dr, dc] of R.DIRECTIONS) {
+        if (onBoard(r + 3 * dr, c + 3 * dc)
+            && at(pos.board, r + dr, c + dc) === foe
+            && at(pos.board, r + 2 * dr, c + 2 * dc) === foe
+            && at(pos.board, r + 3 * dr, c + 3 * dc) === who) pairs++;
+      }
+      if (pairs >= CAPTURE_WIN) pts.push(i);
     }
-    return pts.sort((a, b) => a - b);
+    return pts;
+  }
+
+  function emptyPoints(board) {
+    const out = [];
+    for (let i = 0; i < board.length; i++) if (board[i] === EMPTY) out.push(i);
+    return out;
   }
 
   // All candidate sets are returned sorted by board index, so every place
@@ -132,7 +134,7 @@
   // on Set/hash iteration order. The COUNTS never depend on order.
   function forkSquares(pos, who) {
     const out = [];
-    for (const i of nearEmpties(pos.board, who)) {
+    for (const i of emptyPoints(pos.board)) {
       const r = (i / SIZE) | 0, c = i % SIZE;
       const res = playSim(pos, r, c, who);
       if (res.winner === who) continue;
@@ -144,8 +146,9 @@
   function defensiveCandidates(pos, me, opp) {
     const cand = new Set(winPoints(pos, me));
     for (const i of winPoints(pos, opp)) cand.add(i);
-    for (const i of nearEmpties(pos.board, opp)) cand.add(i);
-    if (pos.caps[opp] >= 1) for (const i of nearEmpties(pos.board, me)) cand.add(i);
+    // An existing winning threat can only be stopped by winning ourselves,
+    // occupying its winning point, or capturing one of the opponent's stones.
+    for (const i of myCaptureMoves(pos, me, opp)) cand.add(i);
     return [...cand].sort((a, b) => a - b);
   }
 
@@ -183,13 +186,19 @@
   // against every opponent reply; [false, null] if the opponent can force you
   // one-move-lost next turn. Exact to two plies.
   function forkPreventable(pos, me, opp) {
-    for (const mi of threatCandidates(pos, me, opp)) {
+    // Tactical candidates order the search; the fallback includes EVERY legal
+    // move. Quiet defenses and capture forks must never be pruned as impossible.
+    const mine = new Set([...threatCandidates(pos, me, opp), ...emptyPoints(pos.board)]);
+    const replies = forkSquares(pos, opp);
+    for (const mi of mine) {
       const mr = (mi / SIZE) | 0, mc = mi % SIZE;
       const afterMe = playSim(pos, mr, mc, me);
       if (afterMe.winner === me) return [true, mi];
       const pm = { board: afterMe.board, caps: afterMe.caps };
+      if (winPoints(pm, opp).length) continue;
       let safe = true;
-      for (const oi of threatCandidates(pm, opp, me)) {
+      for (const oi of new Set([...replies, ...emptyPoints(pm.board)])) {
+        if (pm.board[oi] !== EMPTY) continue;
         const orr = (oi / SIZE) | 0, oc = oi % SIZE;
         const afterOpp = playSim(pm, orr, oc, opp);
         if (afterOpp.winner === opp || lostInOne({ board: afterOpp.board, caps: afterOpp.caps }, me, opp)) {
@@ -234,14 +243,29 @@
     const fmt = detectFormat(text);
     if (!fmt) return null;
     const h = headersOf(text);
+    if (fmt === 'lapilli' && h.Capture && h.Capture.toLowerCase() !== 'standard')
+      return { name, format: fmt, error: 'Unsupported capture rule: ' + h.Capture };
+    const body = text.replace(/\[[^\]\n]*\]/g, '').trim();
+    // The app can record a resignation before the first move. Accept only
+    // this explicit off-board outcome, not arbitrary empty/failed parses.
+    const emptyResignation = fmt === 'lapilli' && !body && h.By === 'resignation'
+      && (h.Winner === 'First' || h.Winner === 'Second');
+    for (const token of body.match(/\b[A-Z]\d+\b/gi) || []) {
+      if (!parseSquare(token)) return { name, format: fmt, error: 'Invalid point: ' + token };
+    }
     const parsed = parseGame(text);
-    const points = parsed.error ? [] : parsed.moves;
+    if (parsed.error && !emptyResignation) return { name, format: fmt, error: parsed.error };
+    if (fmt === 'pente' && h.Game && h.Game.toLowerCase() !== 'pente')
+      return { name, format: fmt, error: 'Unsupported game variant: ' + h.Game };
+    const points = emptyResignation ? [] : parsed.moves;
     if (fmt === 'lapilli') {
       const w = h.Winner;
       return {
         name, format: 'lapilli', headers: h, points,
         first: h.First || 'First', second: h.Second || 'Second',
         resultWinnerSeat: w === 'First' ? 'first' : w === 'Second' ? 'second' : null,
+        resultStatus: w === 'First' || w === 'Second' ? 'decisive'
+          : /^draw$/i.test(w || '') ? 'draw' : w === '*' ? 'unfinished' : 'unknown',
         winReasonHeader: h.By || null,
         date: h.Date || '', timeControl: h.Source || '',
       };
@@ -251,6 +275,8 @@
       name, format: 'pente', headers: h, points,
       first: h['Player 1 Name'] || 'Player 1', second: h['Player 2 Name'] || 'Player 2',
       resultWinnerSeat: res === '1-0' ? 'first' : res === '0-1' ? 'second' : null,
+      resultStatus: res === '1-0' || res === '0-1' ? 'decisive'
+        : res === '1/2-1/2' ? 'draw' : res === '*' ? 'unfinished' : 'unknown',
       winReasonHeader: null,
       date: h.Date || '', timeControl: h.TimeControl || '',
     };
@@ -260,7 +286,10 @@
   // the name that appears in the most games (your username on Pente.org).
   function playerTally(games) {
     const count = new Map();
-    for (const g of games) for (const nm of [g.first, g.second]) count.set(nm, (count.get(nm) || 0) + 1);
+    for (const g of games) {
+      if (!g || g.error) continue;
+      for (const nm of [g.first, g.second]) count.set(nm, (count.get(nm) || 0) + 1);
+    }
     return count;
   }
   function pickMe(games) {
@@ -274,7 +303,7 @@
     return best;
   }
 
-  // ---- per-loss blame trace (faithful to blame.py) ----
+  // ---- per-loss blame trace ----
 
   function traceLoss(game, meColor) {
     const opp = other(meColor);
@@ -286,9 +315,10 @@
       const [r, c] = game.points[i].rc;
       if (mover === meColor && winner === null) {
         prevMy = curMy;
-        curMy = { ply: i + 1, board: pos.board.slice(), move: game.points[i].square };
-        if (pnr === null && lostInOne(pos, meColor, opp)) {
-          pnr = { ply: i + 1, board: pos.board.slice(),
+        curMy = { ply: i + 1, board: pos.board.slice(), caps: { ...pos.caps }, move: game.points[i].square };
+        if (!lostInOne(pos, meColor, opp)) pnr = null;
+        else if (pnr === null) {
+          pnr = { ply: i + 1, board: pos.board.slice(), caps: { ...pos.caps }, previous: prevMy,
                   oppWin: winPoints(pos, opp).map((p) => squareName((p / SIZE) | 0, p % SIZE)) };
         }
       }
@@ -301,16 +331,15 @@
                   blamePly: null, blamedMove: null, missedSave: null, missedSaveKind: null,
                   missedSavePly: null };
     if (pnr !== null) {
-      if (prevMy !== null) {
-        // caps are left at zero here, matching the reference engine: the
-        // preventability question is about the five-line fork geometry.
-        const pg = { board: prevMy.board, caps: { [WHITE]: 0, [BLACK]: 0 } };
+      if (pnr.previous !== null) {
+        const prev = pnr.previous;
+        const pg = { board: prev.board, caps: prev.caps };
         const [ok, mv] = forkPreventable(pg, meColor, opp);
-        out.preventable = ok; out.blamePly = prevMy.ply; out.blamedMove = prevMy.move;
+        out.preventable = ok; out.blamePly = prev.ply; out.blamedMove = prev.move;
         if (ok && mv !== null) out.preventMove = squareName((mv / SIZE) | 0, mv % SIZE);
       }
     } else if (winReason === 'five' && curMy !== null) {
-      const fg = { board: curMy.board, caps: { [WHITE]: 0, [BLACK]: 0 } };
+      const fg = { board: curMy.board, caps: curMy.caps };
       const [mv, kind] = findSave(fg, meColor, opp);
       if (mv !== null) {
         out.missedSave = squareName((mv / SIZE) | 0, mv % SIZE);
@@ -338,15 +367,60 @@
 
   // ---- whole-set aggregation (deepdive.py + blame.py + record/capture) ----
 
+  function validateGame(game) {
+    if (game.error) return { error: game.error };
+    const emptyResignation = game.format === 'lapilli' && game.winReasonHeader === 'resignation'
+      && (game.resultWinnerSeat === 'first' || game.resultWinnerSeat === 'second');
+    if (!Array.isArray(game.points) || (!game.points.length && !emptyResignation)) return { error: 'No moves found.' };
+    let pos = { board: emptyBoard(), caps: { [WHITE]: 0, [BLACK]: 0 } };
+    let winner = null, reason = null;
+    for (let i = 0; i < game.points.length; i++) {
+      const move = game.points[i], rc = parseSquare(move.square);
+      const prefix = `Move ${i + 1}, ${move.square}: `;
+      if (!rc || !Array.isArray(move.rc) || rc[0] !== move.rc[0] || rc[1] !== move.rc[1])
+        return { error: prefix + 'invalid point.' };
+      if (winner !== null) return { error: prefix + 'the game has already ended.' };
+      if (at(pos.board, ...rc) !== EMPTY) return { error: prefix + 'that point is already taken.' };
+      const res = playSim(pos, ...rc, i % 2 === 0 ? WHITE : BLACK);
+      if (move.noted && move.noted.slice().sort().join(',') !==
+          res.taken.map(([r, c]) => squareName(r, c)).sort().join(','))
+        return { error: prefix + 'capture note does not match the rules.', capMismatch: i + 1 };
+      pos = res;
+      winner = res.winner; reason = res.reason;
+    }
+    const engineSeat = winner === WHITE ? 'first' : winner === BLACK ? 'second' : null;
+    const status = game.resultStatus || (game.resultWinnerSeat ? 'decisive' : 'unknown');
+    if (engineSeat && ((game.resultWinnerSeat && game.resultWinnerSeat !== engineSeat)
+        || status === 'draw' || status === 'unfinished'))
+      return { error: 'The recorded result conflicts with the on-board winner.', inconsistent: true };
+    return { winner, reason, winnerSeat: engineSeat || game.resultWinnerSeat,
+      status: engineSeat ? 'decisive' : status, inferred: !!engineSeat && !game.resultWinnerSeat };
+  }
+
   function analyzeAll(allGames, meName) {
     const games = [];
+    const gate = { read: 0, consistent: 0, inferred: 0, headerOnly: 0,
+      inconsistent: [], capMismatch: [], rejected: [] };
     for (const g of allGames) {
+      if (!g) continue;
       const meSeat = g.first === meName ? 'first' : g.second === meName ? 'second' : null;
-      if (!meSeat) continue;
-      games.push({ ...g, meSeat });
+      if (!meSeat && !g.error) continue;
+      gate.read++;
+      const valid = validateGame(g);
+      if (valid.error) {
+        gate.rejected.push({ name: g.name, error: valid.error });
+        if (valid.inconsistent) gate.inconsistent.push(g.name);
+        if (valid.capMismatch) gate.capMismatch.push(g.name + ' @' + valid.capMismatch);
+        continue;
+      }
+      if (valid.inferred) gate.inferred++;
+      else if (valid.winner !== null) gate.consistent++;
+      else if (valid.status === 'decisive') gate.headerOnly++;
+      games.push({ ...g, meSeat, resultWinnerSeat: valid.winnerSeat, resultStatus: valid.status });
     }
 
-    const seat = { first: { W: 0, L: 0 }, second: { W: 0, L: 0 } };
+    const counts = () => ({ W: 0, L: 0, draw: 0, unfinished: 0, unknown: 0 });
+    const seat = { first: counts(), second: counts() };
     const endWin = new Map(), endLoss = new Map();
     const lossAnatomy = new Map();
     const capFor = { win: [], loss: [] }, capAgainst = { win: [], loss: [] };
@@ -355,7 +429,6 @@
     const blame = { savable: [], forcedPrevent: [], forcedDeep: [], captureOut: [] };
     const firstCapWins = [], firstCapLosses = [], exposureAvgs = [];
     const byDay = new Map();
-    const gate = { read: 0, consistent: 0, headerOnly: 0, inconsistent: [], capMismatch: [] };
     const perGame = [];
 
     const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
@@ -371,12 +444,13 @@
       const meColor = seatColor(g.meSeat);
       const opp = other(meColor);
       const won = g.resultWinnerSeat === g.meSeat;
+      const lost = g.resultWinnerSeat !== null && g.resultWinnerSeat !== undefined && !won;
+      const outcome = won ? 'W' : lost ? 'L' : g.resultStatus;
 
       // one replay for record / capture race / missed wins / loss anatomy /
       // capture-exposure timing / the validation gate
       let pos = { board: emptyBoard(), caps: { [WHITE]: 0, [BLACK]: 0 } };
       let engWinner = null, engReason = null;
-      let s0Before = [], myLast = null;
       let thisMissed = 0, firstCap = null;
       const expSamples = [];
       for (let i = 0; i < g.points.length; i++) {
@@ -389,54 +463,34 @@
             const rec = { gid: g.name, ply: i + 1,
                           win: squareName((mywp[0] / SIZE) | 0, mywp[0] % SIZE),
                           played: g.points[i].square, seat: g.meSeat };
-            (won ? missedWon : missedLost).push(rec);
+            if (won || lost) (won ? missedWon : missedLost).push(rec);
           }
-          s0Before = winPoints(pos, opp);
-          myLast = idx(r, c);
           expSamples.push(capturablePairsOf(pos.board, meColor));
         }
         const res = playSim(pos, r, c, mover);
-        if (g.points[i].noted) {           // Lapilli records captures; confirm them
-          const took = res.taken.map(([a, b]) => squareName(a, b)).sort().join(',');
-          if (took !== g.points[i].noted.slice().sort().join(',')) gate.capMismatch.push(g.name + ' @' + (i + 1));
-        }
         pos = { board: res.board, caps: res.caps };
         if (mover === opp && res.taken.length > 0 && firstCap === null) firstCap = i + 1;
         if (engWinner === null && res.winner !== null) { engWinner = res.winner; engReason = res.reason; }
       }
 
-      seat[g.meSeat][won ? 'W' : 'L'] += 1;
-      const reason = engReason || 'abandoned';
-      bump(won ? endWin : endLoss, reason);
+      seat[g.meSeat][outcome] += 1;
+      const reason = engReason || (won || lost ? 'off-board result' : g.resultStatus);
+      if (won || lost) bump(won ? endWin : endLoss, reason);
       const cf = pos.caps[meColor], ca = pos.caps[opp];
-      capFor[won ? 'win' : 'loss'].push(cf); capAgainst[won ? 'win' : 'loss'].push(ca);
+      if (won || lost) {
+        capFor[won ? 'win' : 'loss'].push(cf); capAgainst[won ? 'win' : 'loss'].push(ca);
+      }
       totalPairsLost += ca;
 
       const expAvg = expSamples.length ? mean(expSamples) : 0;
       exposureAvgs.push(expAvg);
-      if (firstCap !== null) (won ? firstCapWins : firstCapLosses).push(firstCap);
-      const day = byDay.get(g.date) || { W: 0, L: 0 };
-      day[won ? 'W' : 'L'] += 1; byDay.set(g.date, day);
-      gate.read++;
-      if (engWinner !== null) {
-        const hw = g.resultWinnerSeat;
-        if (hw === null || engWinner === seatColor(hw)) gate.consistent++;
-        else gate.inconsistent.push(g.name);
-      } else gate.headerOnly++;
-
-      if (!won) {
-        if (engWinner === opp && engReason === 'five') {
-          if (s0Before.length === 0) bump(lossAnatomy, 'opp made four+five faster than I could respond');
-          else if (s0Before.length >= 2) bump(lossAnatomy, 'unstoppable fork / open four (earlier mistake)');
-          else if (myLast === s0Before[0]) bump(lossAnatomy, 'blocked the four but opp had another line');
-          else bump(lossAnatomy, 'SIMPLE MISSED BLOCK (could have blocked, didn\'t)');
-        } else if (engReason === 'captures') bump(lossAnatomy, 'captured out (lost 5 pairs)');
-        else bump(lossAnatomy, 'abandoned / no on-board finish');
-      }
+      if (firstCap !== null && (won || lost)) (won ? firstCapWins : firstCapLosses).push(firstCap);
+      const day = byDay.get(g.date) || counts();
+      day[outcome] += 1; byDay.set(g.date, day);
 
       // blame trace: only decisively-coded losses confirmed lost on the board
       let thisBucket = '';
-      const decisiveLoss = g.resultWinnerSeat !== null && g.resultWinnerSeat !== g.meSeat;
+      const decisiveLoss = lost;
       if (decisiveLoss) {
         const tr = traceLoss(g, meColor);
         if (tr.winner === opp) {
@@ -448,20 +502,28 @@
                         blamePly: tr.blamePly, blamedMove: tr.blamedMove,
                         missedSave: tr.missedSave, missedSaveKind: tr.missedSaveKind,
                         missedSavePly: tr.missedSavePly, meColor };
-          if (tr.winReason === 'captures') { blame.captureOut.push(rec); thisBucket = 'capture-out'; }
+          if (tr.winReason === 'captures') {
+            blame.captureOut.push(rec); thisBucket = 'capture-out';
+            bump(lossAnatomy, 'captured out (lost 5 pairs)');
+          }
           else if (tr.pnr) {
+            bump(lossAnatomy, 'unavoidable on the final turn (earlier mistake)');
             if (tr.preventable) { blame.forcedPrevent.push(rec); thisBucket = 'forced-preventable'; }
             else { blame.forcedDeep.push(rec); thisBucket = 'forced-deep'; }
-          } else { blame.savable.push(rec); thisBucket = 'savable'; }
-        }
+          } else {
+            blame.savable.push(rec); thisBucket = 'savable';
+            bump(lossAnatomy, 'missed saving move (' + tr.missedSaveKind + ')');
+          }
+        } else bump(lossAnatomy, 'off-board result / no on-board finish');
       }
 
       perGame.push({
         game: g.name, format: g.format, date: g.date, seat: g.meSeat,
         opponent: g.meSeat === 'first' ? g.second : g.first,
-        result: g.resultWinnerSeat || '', won: won ? 1 : 0, plies: g.points.length,
+        result: g.resultWinnerSeat || g.resultStatus, outcome: won ? 'win' : lost ? 'loss' : g.resultStatus,
+        won: won ? 1 : lost ? 0 : '', plies: g.points.length,
         engine_winner: engWinner === WHITE ? 'first' : engWinner === BLACK ? 'second' : '',
-        engine_reason: engReason || 'abandoned',
+        engine_reason: engReason || '',
         caps_for: cf, caps_against: ca, missed_wins: thisMissed,
         first_cap_against_ply: firstCap === null ? '' : firstCap,
         avg_exposure: round2(expAvg), loss_type: thisBucket,
@@ -470,18 +532,21 @@
 
     const n = games.length;
     const wins = seat.first.W + seat.second.W, losses = seat.first.L + seat.second.L;
+    const draws = seat.first.draw + seat.second.draw;
+    const unfinished = seat.first.unfinished + seat.second.unfinished;
+    const unknown = seat.first.unknown + seat.second.unknown;
     const five = blame.savable.length + blame.forcedPrevent.length + blame.forcedDeep.length;
     const findable = blame.savable.length + blame.forcedPrevent.length;
     const saveKinds = new Map();
     for (const r of blame.savable) bump(saveKinds, r.missedSaveKind || 'unknown');
-    const session = { single: { W: 0, L: 0 }, multi: { W: 0, L: 0 } };
+    const session = { single: counts(), multi: counts() };
     for (const [, c] of byDay) {
-      const b = (c.W + c.L) === 1 ? session.single : session.multi;
-      b.W += c.W; b.L += c.L;
+      const b = Object.values(c).reduce((a, v) => a + v, 0) === 1 ? session.single : session.multi;
+      for (const key of Object.keys(c)) b[key] += c[key];
     }
 
     return {
-      meName, n, wins, losses, seat,
+      meName, n, wins, losses, draws, unfinished, unknown, seat,
       endWin: [...endWin.entries()], endLoss: [...endLoss.entries()],
       lossAnatomy: [...lossAnatomy.entries()].sort((a, b) => b[1] - a[1]),
       capture: {
@@ -507,48 +572,149 @@
 
   // ---- ZIP reading (store + deflate; dependency-free) ----
 
-  async function inflateRaw(bytes) {
+  // Defaults approved for browser imports; callers may supply smaller/larger
+  // budgets explicitly through unzip(buffer, limits) or LapilliReviewLimits.
+  const ZIP_LIMITS = Object.freeze({ maxEntries: 10000, maxEntryBytes: 5 * 1024 * 1024,
+    maxTotalBytes: 100 * 1024 * 1024, maxArchiveBytes: 100 * 1024 * 1024 });
+
+  function zipLimits(overrides = {}) {
+    const limits = { ...ZIP_LIMITS, ...overrides };
+    for (const key of Object.keys(ZIP_LIMITS)) {
+      if (!Number.isSafeInteger(limits[key]) || limits[key] < 0)
+        throw new Error('Invalid import limit: ' + key);
+    }
+    return limits;
+  }
+
+  const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (const b of bytes) crc = CRC_TABLE[(crc ^ b) & 255] ^ (crc >>> 8);
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  async function inflateRaw(bytes, maxBytes = ZIP_LIMITS.maxEntryBytes) {
     const ds = new DecompressionStream('deflate-raw');
-    const stream = new Response(bytes).body.pipeThrough(ds);
-    return new Uint8Array(await new Response(stream).arrayBuffer());
+    const reader = new Response(bytes).body.pipeThrough(ds).getReader();
+    const chunks = [];
+    let length = 0;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        length += value.byteLength;
+        if (length > maxBytes) throw new Error('Decompressed entry exceeds its size limit.');
+        chunks.push(value);
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+    const out = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.byteLength; }
+    return out;
   }
 
   // Returns [{ name, bytes }] for file entries, reading sizes from the central
   // directory (authoritative even when a local header used a data descriptor).
-  async function unzip(arrayBuffer) {
+  async function unzip(arrayBuffer, overrides) {
+    const limits = zipLimits(overrides);
     const dv = new DataView(arrayBuffer);
     const u8 = new Uint8Array(arrayBuffer);
     const len = u8.length;
+    if (len > limits.maxArchiveBytes) throw new Error('ZIP exceeds the archive size limit.');
+    const need = (offset, size, end = len) => {
+      if (offset < 0 || size < 0 || offset > end - size)
+        throw new Error('Truncated or invalid ZIP entry boundary.');
+    };
     // find End Of Central Directory (0x06054b50), scanning back over the comment
     let eocd = -1;
     for (let i = len - 22; i >= 0 && i >= len - 22 - 65536; i--) {
-      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      if (dv.getUint32(i, true) === 0x06054b50 && i + 22 + dv.getUint16(i + 20, true) === len) {
+        eocd = i; break;
+      }
     }
     if (eocd < 0) throw new Error('Not a ZIP file (no end-of-central-directory record).');
     const count = dv.getUint16(eocd + 10, true);
+    if (dv.getUint16(eocd + 4, true) || dv.getUint16(eocd + 6, true)
+        || dv.getUint16(eocd + 8, true) !== count) throw new Error('Multi-disk ZIPs are not supported.');
+    const cdSize = dv.getUint32(eocd + 12, true);
     let p = dv.getUint32(eocd + 16, true);   // central directory offset
+    if (count === 0xffff || cdSize === 0xffffffff || p === 0xffffffff)
+      throw new Error('ZIP64 archives are not supported.');
+    if (count > limits.maxEntries) throw new Error('ZIP exceeds the entry-count limit.');
+    const cdStart = p, cdEnd = p + cdSize;
+    need(p, cdSize, eocd);
+    if (cdEnd !== eocd) throw new Error('Invalid ZIP central directory size.');
+    const entries = [];
+    let total = 0;
     const out = [];
     for (let e = 0; e < count; e++) {
-      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      need(p, 46, cdEnd);
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('Invalid ZIP central directory entry.');
+      const flags = dv.getUint16(p + 8, true);
       const method = dv.getUint16(p + 10, true);
+      const crc = dv.getUint32(p + 16, true);
       const compSize = dv.getUint32(p + 20, true);
+      const size = dv.getUint32(p + 24, true);
       const nameLen = dv.getUint16(p + 28, true);
       const extraLen = dv.getUint16(p + 30, true);
       const commentLen = dv.getUint16(p + 32, true);
       const localOff = dv.getUint32(p + 42, true);
+      need(p + 46, nameLen + extraLen + commentLen, cdEnd);
       const name = new TextDecoder('utf-8').decode(u8.subarray(p + 46, p + 46 + nameLen));
+      if (flags & (1 | 0x40)) throw new Error(name + ': encrypted ZIP entries are not supported.');
+      if (method !== 0 && method !== 8) throw new Error(name + ': unsupported ZIP compression method ' + method + '.');
+      if (size === 0xffffffff || compSize === 0xffffffff || localOff === 0xffffffff)
+        throw new Error(name + ': ZIP64 entries are not supported.');
+      if (dv.getUint16(p + 34, true)) throw new Error(name + ': multi-disk ZIP entry.');
+      if (size > limits.maxEntryBytes) throw new Error(name + ': entry exceeds the size limit.');
+      total += size;
+      if (total > limits.maxTotalBytes) throw new Error('ZIP exceeds the total decompressed size limit.');
+      const nameStart = p + 46;
       p += 46 + nameLen + extraLen + commentLen;
-      if (name.endsWith('/')) continue;
-      if (dv.getUint32(localOff, true) !== 0x04034b50) continue;
+      need(localOff, 30, cdStart);
+      if (dv.getUint32(localOff, true) !== 0x04034b50) throw new Error(name + ': invalid local ZIP header.');
+      if (dv.getUint16(localOff + 6, true) !== flags || dv.getUint16(localOff + 8, true) !== method)
+        throw new Error(name + ': ZIP headers disagree.');
       const lNameLen = dv.getUint16(localOff + 26, true);
       const lExtraLen = dv.getUint16(localOff + 28, true);
       const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      need(localOff + 30, lNameLen + lExtraLen, cdStart);
+      if (lNameLen !== nameLen || !u8.subarray(localOff + 30, localOff + 30 + lNameLen)
+        .every((b, i) => b === u8[nameStart + i])) throw new Error(name + ': ZIP filenames disagree.');
+      need(dataStart, compSize, cdStart);
+      let end = dataStart + compSize;
+      if (flags & 8) {
+        need(end, 12, cdStart);
+        // Data descriptors may include a signature. The central directory
+        // remains authoritative; validate the descriptor against it.
+        if (dv.getUint32(end, true) === 0x08074b50) end += 4;
+        need(end, 12, cdStart);
+        if (dv.getUint32(end, true) !== crc || dv.getUint32(end + 4, true) !== compSize
+            || dv.getUint32(end + 8, true) !== size) throw new Error(name + ': invalid ZIP data descriptor.');
+        end += 12;
+      } else if (dv.getUint32(localOff + 14, true) !== crc || dv.getUint32(localOff + 18, true) !== compSize
+          || dv.getUint32(localOff + 22, true) !== size) throw new Error(name + ': ZIP sizes or CRCs disagree.');
+      entries.push({ name, method, crc, size, compSize, dataStart, localOff, end });
+    }
+    if (p !== cdEnd) throw new Error('ZIP entry count does not match the directory.');
+    const ranges = [...entries].sort((a, b) => a.localOff - b.localOff);
+    for (let i = 1; i < ranges.length; i++) {
+      if (ranges[i].localOff < ranges[i - 1].end) throw new Error('Overlapping ZIP entries.');
+    }
+    for (const en of entries) {
+      const { name, method, size, crc, dataStart, compSize } = en;
       const comp = u8.subarray(dataStart, dataStart + compSize);
       let bytes;
       if (method === 0) bytes = comp;
-      else if (method === 8) bytes = await inflateRaw(comp);
-      else continue;   // unsupported compression; skip
-      out.push({ name, bytes });
+      else bytes = await inflateRaw(comp, size);
+      if (bytes.length !== size) throw new Error(name + ': decompressed size does not match the ZIP header.');
+      if (crc32(bytes) !== crc) throw new Error(name + ': ZIP CRC mismatch (corrupt entry).');
+      if (!name.endsWith('/')) out.push({ name, bytes });
     }
     return out;
   }
@@ -561,8 +727,8 @@
   const api = {
     SIZE, COLS, WHITE, BLACK, EMPTY, makesFive, playSim, nearEmpties, winPoints,
     forkSquares, lostInOne, forkPreventable, findSave, traceLoss, timelineTail,
-    headersOf, detectFormat, parseAny, pickMe, playerTally, analyzeAll,
-    unzip, inflateRaw, isGameEntry,
+    headersOf, detectFormat, parseAny, pickMe, playerTally, validateGame, analyzeAll,
+    unzip, inflateRaw, isGameEntry, ZIP_LIMITS, zipLimits,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.LapilliReview = api;
@@ -584,46 +750,80 @@ function require_ui(A) {
   let loadedGames = [];     // normalized games
   let skipped = 0;
   let lastRes = null;       // last analysis result, for the data exports
+  let importVersion = 0;    // only the latest selection may publish state
 
   const drop = $('drop'), fileInput = $('file'), status = $('loadMsg');
   const whoWrap = $('whoWrap'), whoSel = $('who'), runBtn = $('run'), report = $('report');
 
   function setStatus(msg) { status.textContent = msg; }
 
+  function clearResult() {
+    lastRes = null;
+    report.innerHTML = '';
+    $('reportTools').hidden = true;
+  }
+
   async function ingestFiles(fileList) {
+    const version = ++importVersion;
     loadedGames = []; skipped = 0;
-    report.innerHTML = ''; whoWrap.hidden = true; runBtn.disabled = true;
+    clearResult(); whoWrap.hidden = true; whoSel.innerHTML = ''; runBtn.disabled = true;
     const files = [...fileList];
-    if (!files.length) return;
+    if (!files.length) { setStatus('No files selected.'); return; }
     setStatus('Reading…');
     const texts = [];   // { name, text }
+    let limits, bytesRead = 0, entriesRead = 0;
+    try {
+      limits = A.zipLimits(window.LapilliReviewLimits);
+      if (files.length > limits.maxEntries) throw new Error('Too many files selected.');
+    } catch (e) { setStatus(e.message); return; }
     for (const f of files) {
       const lower = f.name.toLowerCase();
       try {
         if (lower.endsWith('.zip')) {
-          const entries = await A.unzip(await f.arrayBuffer());
+          if (f.size > limits.maxArchiveBytes) throw new Error('ZIP exceeds the archive size limit.');
+          const buffer = await f.arrayBuffer();
+          if (version !== importVersion) return;
+          const entries = await A.unzip(buffer, { ...limits, maxEntries: limits.maxEntries - entriesRead,
+            maxTotalBytes: limits.maxTotalBytes - bytesRead });
+          if (version !== importVersion) return;
+          entriesRead += entries.length;
           for (const en of entries) {
+            bytesRead += en.bytes.byteLength;
             if (!A.isGameEntry(en.name)) continue;
             texts.push({ name: en.name.split('/').pop(), text: new TextDecoder('utf-8').decode(en.bytes) });
           }
         } else {
-          texts.push({ name: f.name, text: await f.text() });
+          if (f.size > limits.maxEntryBytes) throw new Error('File exceeds the entry size limit.');
+          const text = await f.text();
+          if (version !== importVersion) return;
+          const size = new TextEncoder().encode(text).byteLength;
+          if (size > limits.maxEntryBytes) throw new Error('File exceeds the entry size limit.');
+          bytesRead += size; entriesRead++;
+          texts.push({ name: f.name, text });
         }
+        if (bytesRead > limits.maxTotalBytes || entriesRead > limits.maxEntries)
+          throw new Error('Selection exceeds the total import limit.');
       } catch (e) {
-        setStatus('Could not read ' + f.name + ': ' + e.message);
+        if (version === importVersion) setStatus('Could not read ' + f.name + ': ' + e.message);
         return;
       }
     }
+    const games = [];
+    let nonGames = 0;
     for (const t of texts) {
       const g = A.parseAny(t.text, t.name);
-      if (g) loadedGames.push(g); else skipped++;
+      if (g) games.push(g); else nonGames++;
     }
-    if (!loadedGames.length) {
+    if (version !== importVersion) return;
+    loadedGames = games; skipped = nonGames;
+    const rejected = games.filter((g) => g.error);
+    const rejectionText = rejected.length ? ' Rejected: ' + rejected.map((g) => g.name + ': ' + g.error).join('; ') : '';
+    const tally = A.playerTally(loadedGames);
+    if (!tally.size) {
       setStatus('No game records found in what you dropped (' + texts.length + ' file(s) read). '
-        + 'Expected Lapilli Stones (.lapilli) or Pente.org exports.');
+        + 'Expected Lapilli Stones (.lapilli) or Pente.org exports.' + rejectionText);
       return;
     }
-    const tally = A.playerTally(loadedGames);
     const names = [...tally.entries()].sort((a, b) => b[1] - a[1]);
     whoSel.innerHTML = '';
     for (const [nm, c] of names) {
@@ -633,8 +833,9 @@ function require_ui(A) {
     }
     whoSel.value = A.pickMe(loadedGames) || names[0][0];
     whoWrap.hidden = false; runBtn.disabled = false;
-    setStatus(`Loaded ${loadedGames.length} game${loadedGames.length === 1 ? '' : 's'}`
-      + (skipped ? ` (${skipped} file(s) weren't game records)` : '') + '.');
+    const count = games.length - rejected.length;
+    setStatus(`Loaded ${count} game${count === 1 ? '' : 's'}`
+      + (skipped ? ` (${skipped} file(s) weren't game records)` : '') + '.' + rejectionText);
   }
 
   $('printBtn').addEventListener('click', () => window.print());
@@ -649,12 +850,19 @@ function require_ui(A) {
   function toCSV(rows) {
     if (!rows.length) return '';
     const cols = Object.keys(rows[0]);
-    const cell = (v) => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const cell = (v) => {
+      let s = String(v);
+      // CSV quoting is only syntax. Prefix untrusted text formulas for Excel,
+      // Numbers and similar readers; leave numeric cells and JSON unchanged.
+      if (typeof v === 'string' && (/^[\s\u0000-\u001f]*[=+\-@]/u.test(s) || /^[\t\r\n]/.test(s))) s = "'" + s;
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
     return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\n');
   }
   function exportJSON(res) {
     return JSON.stringify({
       subject: res.meName, games: res.n, wins: res.wins, losses: res.losses,
+      draws: res.draws, unfinished: res.unfinished, unknown: res.unknown,
       seat: res.seat, endedWins: res.endWin, endedLosses: res.endLoss,
       lossAnatomy: res.lossAnatomy, capture: res.capture, captureTiming: res.captureTiming,
       session: res.session, missedWinsInLosses: res.missedLost, missedWinsInWins: res.missedWon,
@@ -662,6 +870,7 @@ function require_ui(A) {
                forcedPreventable: res.blame.forcedPrevent, forcedDeep: res.blame.forcedDeep,
                captureOut: res.blame.captureOut, findable: res.blame.findable },
       validation: { read: res.gate.read, consistent: res.gate.consistent,
+                    inferred: res.gate.inferred, rejected: res.gate.rejected,
                     endedOffBoard: res.gate.headerOnly, inconsistent: res.gate.inconsistent,
                     captureNoteMismatches: res.gate.capMismatch },
       perGame: res.perGame,
@@ -676,18 +885,27 @@ function require_ui(A) {
   ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files) ingestFiles(e.dataTransfer.files); });
+  whoSel.addEventListener('change', () => {
+    importVersion++;
+    clearResult(); runBtn.disabled = !loadedGames.length;
+    setStatus('Player changed. Analyze the games to generate a new report.');
+  });
 
   runBtn.addEventListener('click', () => {
     const me = whoSel.value;
+    const version = importVersion, games = loadedGames.slice();
+    clearResult();
     runBtn.disabled = true; setStatus('Analyzing…');
     // let the status paint before the (synchronous) crunch
     setTimeout(() => {
+      if (version !== importVersion) return;
       try {
-        const res = A.analyzeAll(loadedGames, me);
+        const res = A.analyzeAll(games, me);
         lastRes = res;
         report.innerHTML = renderReport(res);
         $('reportTools').hidden = false;
-        setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${esc(me)}.`);
+        setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${me}.`
+          + (res.gate.rejected.length ? ` Excluded ${res.gate.rejected.length} invalid record(s); see the report.` : ''));
       } catch (e) {
         setStatus('Analysis error: ' + e.message);
       }
@@ -746,14 +964,19 @@ function require_ui(A) {
     const total = res.n;
     H.push(`<p class="reportmeta">Game review for <strong>${esc(res.meName)}</strong>`
       + ` · ${total} game${total === 1 ? '' : 's'} · ${new Date().toLocaleDateString()}</p>`);
-    const gt = res.gate, gIssues = gt.inconsistent.length + gt.capMismatch.length;
+    const gt = res.gate;
     H.push(`<p class="reportmeta">${gt.read} read · ${gt.consistent} consistent with the recorded result`
-      + ` · ${gt.headerOnly} ended without an on-board result (resignation/timeout)`
-      + (gIssues ? ` · <strong>${gIssues} inconsistencies</strong>` : ` · no inconsistencies`) + `.</p>`);
+      + ` · ${gt.inferred} outcomes reconstructed from the board`
+      + ` · ${gt.headerOnly} recorded outcomes without an on-board finish`
+      + ` · ${gt.rejected.length} invalid records excluded.</p>`);
+    if (gt.rejected.length) H.push('<ul class="rev small">' + gt.rejected.map((g) =>
+      `<li>${esc(g.name)}: ${esc(g.error)}</li>`).join('') + '</ul>');
     H.push(`<h2>Your record</h2>`);
     H.push(`<p><strong>${res.wins}</strong> wins · <strong>${res.losses}</strong> losses`
+      + ` · ${res.draws} draws · ${res.unfinished} unfinished · ${res.unknown} unknown`
       + ` across <strong>${total}</strong> game${total === 1 ? '' : 's'}`
-      + ` — <strong>${pct(res.wins, total)}%</strong>.</p>`);
+      + ` — <strong>${pct(res.wins, res.wins + res.losses + res.draws)}%</strong> win rate in completed games.</p>`);
+    H.push('<p class="muted">Unfinished and unknown outcomes are excluded from win rates; draws count as completed games.</p>');
     H.push(`<table class="rev">`
       + `<tr><th></th><th>games</th><th>won</th><th>lost</th><th>win rate</th></tr>`
       + seatRow('Playing first (you open)', res.seat.first)
@@ -805,20 +1028,20 @@ function require_ui(A) {
     if (b.examples.savable) H.push(example('A savable loss', b.examples.savable));
     if (b.examples.forcedPrevent) H.push(example('A forced-but-preventable loss', b.examples.forcedPrevent));
 
-    const sg = res.session, sT = sg.single.W + sg.single.L, mT = sg.multi.W + sg.multi.L;
+    const sg = res.session;
     H.push(`<h2>One game at a time, or many?</h2>`);
     H.push(`<p class="muted">A rough proxy for focus: how you do on days you played a single game `
       + `versus days you played several.</p>`);
     H.push(`<table class="rev"><tr><th></th><th>games</th><th>won</th><th>lost</th><th>win rate</th></tr>`
-      + `<tr><td>Days with one game</td><td>${sT}</td><td>${sg.single.W}</td><td>${sg.single.L}</td><td>${pct(sg.single.W, sT)}%</td></tr>`
-      + `<tr><td>Days with several games</td><td>${mT}</td><td>${sg.multi.W}</td><td>${sg.multi.L}</td><td>${pct(sg.multi.W, mT)}%</td></tr>`
+      + seatRow('Days with one game', sg.single)
+      + seatRow('Days with several games', sg.multi)
       + `</table>`);
     return H.join('\n');
   }
 
   function seatRow(label, s) {
-    const t = s.W + s.L;
-    return `<tr><td>${label}</td><td>${t}</td><td>${s.W}</td><td>${s.L}</td><td>${pct(s.W, t)}%</td></tr>`;
+    const completed = s.W + s.L + s.draw, t = completed + s.unfinished + s.unknown;
+    return `<tr><td>${label}</td><td>${t}</td><td>${s.W}</td><td>${s.L}</td><td>${pct(s.W, completed)}%</td></tr>`;
   }
   function endList(entries) {
     if (!entries.length) return '—';
