@@ -93,6 +93,33 @@ test('missing, drawn and unfinished results never become losses', () => {
   assert.equal(res.capture.lossFor !== res.capture.lossFor, true); // no losses: NaN average
 });
 
+test('review practice links and JSON preserve the decision position, turn and captures', async () => {
+  const fixtures = require('./fixtures/review-losses.json');
+  for (const [moves, winner, subject, bucket] of [
+    [fixtures.savable.moves, 'Second', 'You', 'savable'],
+    [win, 'First', 'Opponent', 'forcedPrevent'],
+  ]) {
+    const text = record(moves, `[Winner "${winner}"]`), game = A.parseAny(text, 'practice');
+    const rec = A.analyzeAll([game], subject).blame.examples[bucket];
+    const ply = rec.missedSavePly || rec.blamePly;
+    let pos = blank();
+    for (let i = 0; i < ply - 1; i++) pos = oracleMove(pos, game.points[i].rc, i % 2 ? 1 : 2);
+    const expected = { board: pos.board, captures: pos.caps, color: rec.meColor };
+    assert.deepEqual(rec.practice, { ply, ...expected });
+    if (rec.pnrPly) assert.notDeepEqual(rec.practice.board, rec.pnrBoard);
+    const ui = uiHarness(); await ui.load([file(text, 'practice')]);
+    ui.elements.who.value = subject; ui.analyze();
+    const html = ui.elements.report.innerHTML;
+    const fragment = html.match(/href="board\.html#([^"]+)"/)[1].replace(/&amp;/g, '&');
+    assert.deepEqual(R.decodePosition(fragment), expected);
+    assert.ok(html.includes(`Before move ${ply}`));
+    assert.ok(html.includes(`captured pairs: White ${pos.caps[2]}, Black ${pos.caps[1]}`));
+    ui.elements.jsonBtn.click();
+    const exported = JSON.parse(await ui.downloads.at(-1).text());
+    assert.deepEqual(exported.blame.examples[bucket].practice, rec.practice);
+  }
+});
+
 test('parse failures, illegal moves, capture mismatches and conflicting outcomes are excluded', () => {
   const raw = [record('K10 L10', '[Capture "keryo"]\n[Winner "Second"]'),
     record(''), record('K10 K10'), record(win + ' A9'), record('K10 (×A1) L10'),

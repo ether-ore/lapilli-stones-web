@@ -9,7 +9,7 @@ node --test tests/review.test.cjs
 
 The suite covers capture counts in loss snapshots, simultaneous capture wins,
 exhaustive win/fork candidates, consistent loss classifications, outcome states,
-invalid records, import races and stale exports, CSV formula neutralization, and
+invalid records, practice-board handoffs, import races and stale exports, CSV formula neutralization, and
 ZIP integrity and resource limits. Move-only fixtures reproduce four reviewed
 positions; player identities, dates and original filenames are omitted.
 
@@ -34,6 +34,8 @@ For every game, this command independently checks tokenization, captures,
 capture annotations and winners. For every reported saving move it verifies that
 the opponent cannot immediately win. For every reported prevention move it tries
 all legal opponent replies and checks whether the player can survive.
+Every practice position is round-tripped through the practice board's decoder
+and checked against the independently replayed board, capture totals and turn.
 
 The supplied validation set contained 604 games and 17,457 moves, including an
 explicit resignation before the first move. All records were retained, and the

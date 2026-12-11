@@ -17,7 +17,7 @@
   const R = (typeof window !== 'undefined' && window.LapilliRules)
     || (typeof require === 'function' ? require('./rules.js') : null);
   const { SIZE, COLS, emptyBoard, at, onBoard, other, squareName, parseSquare,
-          placeAndCapture, parseGame } = R;
+          placeAndCapture, parseGame, encodePosition } = R;
   const WHITE = R.WHITE, BLACK = R.BLACK, EMPTY = R.EMPTY;
   const CAPTURE_WIN = 5;                 // captured pairs needed to win
   const AXES = [[0, 1], [1, 0], [1, 1], [1, -1]];
@@ -329,14 +329,17 @@
 
     const out = { pnr, winner, winReason, preventable: null, preventMove: null,
                   blamePly: null, blamedMove: null, missedSave: null, missedSaveKind: null,
-                  missedSavePly: null };
+                  missedSavePly: null, practice: null };
     if (pnr !== null) {
       if (pnr.previous !== null) {
         const prev = pnr.previous;
         const pg = { board: prev.board, caps: prev.caps };
         const [ok, mv] = forkPreventable(pg, meColor, opp);
         out.preventable = ok; out.blamePly = prev.ply; out.blamedMove = prev.move;
-        if (ok && mv !== null) out.preventMove = squareName((mv / SIZE) | 0, mv % SIZE);
+        if (ok && mv !== null) {
+          out.preventMove = squareName((mv / SIZE) | 0, mv % SIZE);
+          out.practice = { ply: prev.ply, board: prev.board.slice(), captures: { ...prev.caps }, color: meColor };
+        }
       }
     } else if (winReason === 'five' && curMy !== null) {
       const fg = { board: curMy.board, caps: curMy.caps };
@@ -344,6 +347,7 @@
       if (mv !== null) {
         out.missedSave = squareName((mv / SIZE) | 0, mv % SIZE);
         out.missedSaveKind = kind; out.missedSavePly = curMy.ply; out.blamedMove = curMy.move;
+        out.practice = { ply: curMy.ply, board: curMy.board.slice(), captures: { ...curMy.caps }, color: meColor };
       }
     }
     return out;
@@ -501,7 +505,7 @@
                         preventable: tr.preventable, preventMove: tr.preventMove,
                         blamePly: tr.blamePly, blamedMove: tr.blamedMove,
                         missedSave: tr.missedSave, missedSaveKind: tr.missedSaveKind,
-                        missedSavePly: tr.missedSavePly, meColor };
+                        missedSavePly: tr.missedSavePly, practice: tr.practice, meColor };
           if (tr.winReason === 'captures') {
             blame.captureOut.push(rec); thisBucket = 'capture-out';
             bump(lossAnatomy, 'captured out (lost 5 pairs)');
@@ -728,7 +732,7 @@
     SIZE, COLS, WHITE, BLACK, EMPTY, makesFive, playSim, nearEmpties, winPoints,
     forkSquares, lostInOne, forkPreventable, findSave, traceLoss, timelineTail,
     headersOf, detectFormat, parseAny, pickMe, playerTally, validateGame, analyzeAll,
-    unzip, inflateRaw, isGameEntry, ZIP_LIMITS, zipLimits,
+    unzip, inflateRaw, isGameEntry, ZIP_LIMITS, zipLimits, encodePosition,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.LapilliReview = api;
@@ -868,7 +872,8 @@ function require_ui(A) {
       session: res.session, missedWinsInLosses: res.missedLost, missedWinsInWins: res.missedWon,
       blame: { decisive: res.blame.decisive, five: res.blame.five, savable: res.blame.savable,
                forcedPreventable: res.blame.forcedPrevent, forcedDeep: res.blame.forcedDeep,
-               captureOut: res.blame.captureOut, findable: res.blame.findable },
+               captureOut: res.blame.captureOut, findable: res.blame.findable,
+               examples: res.blame.examples },
       validation: { read: res.gate.read, consistent: res.gate.consistent,
                     inferred: res.gate.inferred, rejected: res.gate.rejected,
                     endedOffBoard: res.gate.headerOnly, inconsistent: res.gate.inconsistent,
@@ -1061,10 +1066,18 @@ function require_ui(A) {
       if (rec.preventable && rec.preventMove)
         parts.push(`<p>On your previous turn (move ${rec.blamePly}, you played ${esc(rec.blamedMove)}), `
           + `playing <strong>${esc(rec.preventMove)}</strong> would have stopped the fork.</p>`);
-      if (rec.pnrBoard) parts.push(boardSVG(rec.pnrBoard, rec.pnrOppWin || []));
+      if (rec.pnrBoard && !rec.practice) parts.push(boardSVG(rec.pnrBoard, rec.pnrOppWin || []));
     } else if (rec.missedSave) {
       parts.push(`<p>At move <strong>${rec.missedSavePly}</strong> you played ${esc(rec.blamedMove)}; `
         + `<strong>${esc(rec.missedSave)}</strong> (${esc(rec.missedSaveKind)}) would have survived.</p>`);
+    }
+    if (rec.practice) {
+      const p = rec.practice;
+      parts.push(`<p class="small">Before move ${p.ply} · ${p.color === A.WHITE ? 'White' : 'Black'} to move · `
+        + `captured pairs: White ${p.captures[A.WHITE]}, Black ${p.captures[A.BLACK]}.</p>`);
+      parts.push(boardSVG(p.board, []));
+      parts.push(`<p><a href="board.html#${esc(A.encodePosition(p))}" target="_blank" rel="noopener">Practice this position</a>`
+        + ` — try your move, play the reply, then use Undo to compare. Opens in a new tab.</p>`);
     }
     parts.push(`</div>`);
     return parts.join('\n');

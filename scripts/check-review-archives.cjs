@@ -22,7 +22,8 @@ const receipt = { node: process.version, checkedAt: new Date().toISOString(), ar
   sourceSha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../book/review.js'))).digest('hex'),
   assertions: ['archive integrity and import', 'independent move tokenization', 'independent capture and winner replay',
     'capture notes', 'no occupied/post-terminal moves', 'outcome reconciliation', 'every reported save',
-    'every reported prevention against all legal replies', 'loss classification consistency'] };
+    'every reported prevention against all legal replies', 'loss classification consistency',
+    'practice position board, turn and capture totals round trip'] };
 
 (async () => {
   for (const archive of archives) {
@@ -59,6 +60,11 @@ const receipt = { node: process.version, checkedAt: new Date().toISOString(), ar
       const myColor = game.first === subject ? 2 : 1, opponent = 3 - myColor;
       for (const rec of Object.values(result.blame.examples)) {
         if (!rec) continue;
+        const practicePly = rec.missedSavePly || rec.blamePly;
+        assert.equal(rec.practice.ply, practicePly);
+        assert.deepEqual(R.decodePosition(A.encodePosition(rec.practice)), {
+          board: states[practicePly - 1].board, captures: states[practicePly - 1].caps, color: myColor,
+        }, game.name + ': wrong practice position');
         if (rec.missedSave) {
           const after = H.oracleMove(states[rec.missedSavePly - 1], R.parseSquare(rec.missedSave), myColor);
           assert.ok(after.winner === myColor || H.oracleWins(after, opponent).length === 0,
