@@ -1,0 +1,89 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --gold: #c9a84c; --gold-lt: #e8d5a3; --stone: #1a1510;
+  --stone-2: #221c15; --cream: #f5efe0; --body-tx: #ddd0bc;
+}
+html { scroll-behavior: smooth; scroll-padding-top: 4.6rem; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+body {
+  background: var(--stone); color: var(--cream);
+  font-family: 'EB Garamond', Georgia, serif;
+  font-size: 1.1rem; line-height: 1.75;
+}
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 3px;
+}
+
+/* ── Navigation ── */
+nav.top {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; flex-wrap: wrap;
+  column-gap: 1.4rem; row-gap: 0.3rem;
+  padding: 0.75rem max(1.5rem, (100% - 1120px) / 2);
+  background: rgba(26,21,16,0.88);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(201,168,76,0.2);
+  font-size: 1rem; letter-spacing: 0.03em;
+}
+nav.top .brand {
+  font-family: 'Cinzel', Georgia, serif; font-weight: 600;
+  letter-spacing: 0.16em; color: var(--gold-lt);
+  display: inline-flex; align-items: center; gap: 0.7rem; white-space: nowrap;
+  margin-right: auto; font-size: 1rem; border-bottom: none; text-decoration: none;
+}
+nav.top a { color: var(--gold); text-decoration: none;
+  border-bottom: 1px solid rgba(201,168,76,0.35); }
+nav.top a:hover { border-bottom-color: var(--gold); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; cursor: pointer; line-height: 1.4;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.85rem; letter-spacing: 0.1em;
+  padding: 0.62rem 1.35rem; border-radius: 2px;
+  background: var(--gold); color: var(--stone) !important;
+  text-decoration: none; border-bottom: none !important;
+  font-weight: 600;
+}
+.btn:hover { background: var(--gold-lt); }
+.btn.ghost { background: transparent; color: var(--gold-lt) !important;
+  border: 1px solid rgba(201,168,76,0.5); font-weight: 400; }
+.btn.ghost:hover { border-color: var(--gold); background: rgba(201,168,76,0.07); }
+nav.top .brand::before {
+  content: ""; width: 2rem; height: 2rem; border-radius: 0.45rem;
+  background: url("favicon-192.png") center / cover;
+  box-shadow: 0 0 0 1px rgba(201,168,76,0.4);
+}
+nav.top [aria-current] { color: var(--cream); border-color: var(--gold-lt); }
+nav.top a:hover { color: var(--cream); }
+@media (max-width: 880px) {
+  nav.top a:not(.brand):not(.btn):not(.learn) { display: none; }
+}
+@media (max-width: 540px) {
+  nav.top { gap: 0.7rem; padding: 0.6rem 1rem; font-size: 0.95rem; }
+  nav.top .brand { font-size: 0.8rem; letter-spacing: 0.08em; gap: 0.45rem; }
+  nav.top .brand::before { width: 1.5rem; height: 1.5rem; }
+  nav.top .learn span { display: none; }
+  nav.top .btn { padding: 0.5rem 0.7rem; font-size: 0.72rem; }
+}
+@media (max-width: 360px) {
+  nav.top .brand::before { display: none; }
+}
+
+.cta-row { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; }
+.kicker {
+  font-family: 'Cinzel', Georgia, serif; font-size: 0.78rem;
+  letter-spacing: 0.2em; color: var(--gold);
+  text-transform: uppercase; margin: 0 0 0.7rem;
+}
+.kicker::before {
+  content: ""; display: inline-block; vertical-align: middle;
+  width: 2rem; height: 1px; margin-right: 0.7rem; background: currentColor;
+}
+.more { color: var(--gold-lt); text-decoration: none;
+  border-bottom: 1px solid rgba(201,168,76,0.5); }
+.more:hover { color: var(--cream); border-bottom-color: var(--gold); }
+.btn, .more, nav.top a { transition: color 0.2s, background-color 0.2s, border-color 0.2s; }
