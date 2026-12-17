@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="description" content="Play a free lesson, solve a sample coaching workbook, or turn your own completed games into exercises with Lapilli Stones.">
+  <link rel="canonical" href="https://lapilli-stones.com/learn.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Lapilli Stones">
+  <meta property="og:title" content="Learn &amp; Improve — Lapilli Stones">
+  <meta property="og:description" content="Play a free lesson, solve a sample coaching workbook, or turn your own completed games into exercises with Lapilli Stones.">
+  <meta property="og:url" content="https://lapilli-stones.com/learn.html">
+  <meta property="og:image" content="https://lapilli-stones.com/share-card.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Lapilli Stones — glass stones on a carved Roman board, with Vesuvius beyond">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Learn &amp; Improve — Lapilli Stones">
+  <meta name="twitter:description" content="Play a free lesson, solve a sample coaching workbook, or turn your own completed games into exercises with Lapilli Stones.">
+  <meta name="twitter:image" content="https://lapilli-stones.com/share-card.jpg">
+  <title>Learn &amp; Improve — Lapilli Stones</title>
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="learn.css">
+</head>
+<body>
+  <nav class="top">
+    <a class="brand" href="index.html">LAPILLI STONES</a>
+    <a href="index.html#play">How It Plays</a>
+    <a class="learn" aria-current="page" href="learn.html">Learn<span> &amp; Improve</span></a>
+    <a href="index.html#guild">Opponents</a>
+    <a href="story.html">Story</a>
+    <a class="btn" href="https://apps.apple.com/app/apple-store/id6786032500?pt=128811441&amp;ct=website&amp;mt=8">Pre-order</a>
+  </nav>
+  <main>
+    <section class="lesson" aria-labelledby="question">
+      <div class="question">
+        <p class="kicker">Learn &amp; Improve</p>
+        <h1 id="question">Can you <em>save this game?</em></h1>
+        <p>Black has four in a row with both ends open. Block one end and Black wins at the other. You’re White. What would you play?</p>
+      </div>
+      <figure>
+        <div id="position" role="group" aria-label="Play a move on the board. Arrow keys move between intersections. Press Enter to play."></div>
+        <figcaption><span id="turn"></span><span id="pairs"></span></figcaption>
+      </figure>
+      <div class="controls">
+        <p class="number" id="moveNumber">A position from a real game</p>
+        <p id="feedback" role="status" aria-live="polite">Tap an empty intersection to try your move. The board shows the area around the action.</p>
+        <div class="cta-row">
+          <button type="button" id="hint" class="btn">Hint</button>
+          <button type="button" id="answer" class="btn ghost">Show answer</button>
+          <button type="button" id="reset" class="more" hidden>Try again</button>
+        </div>
+        <a class="more" id="explore" href="book/board.html">Open the full practice board →</a>
+        <noscript><p>Enable JavaScript to play the lesson.</p></noscript>
+      </div>
+    </section>
+
+    <section id="tools">
+      <p class="kicker">Free in your browser</p>
+      <h2>What did you miss <em>in your last game?</em></h2>
+      <p>Review a finished game, check a move, then play out the reply. Your game files stay on your device.</p>
+      <div class="paths">
+        <article>
+          <h3>Try the sample workbook</h3>
+          <p>Find a saving capture, spot a missed win, and stop a fork. Check your answers and revisit any positions you missed.</p>
+          <a class="more" href="book/review.html#sample">Open sample workbook →</a>
+        </article>
+        <article>
+          <h3>Review your games</h3>
+          <p>Drop in standard Lapilli Stones or Pente.org games. Get a report and download a personal workbook to study offline.</p>
+          <a class="more" href="book/review.html">Analyze my games →</a>
+        </article>
+        <article>
+          <h3>Test another line</h3>
+          <p>Set up a position or paste a game record. Play both sides, undo a move, and copy a link to share the board with a friend.</p>
+          <a class="more" href="book/board.html">Open practice board →</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="app">
+      <div>
+        <p class="kicker">In the Lapilli Stones app</p>
+        <h2>Take the lesson <em>into your next game.</em></h2>
+        <p>Play a computer opponent at your level. For a nudge during play, turn on <a href="manual.html#hints">Explain Hints</a> and see the reason behind each suggestion.</p>
+        <p>After the game, step through the moves in <a href="manual.html#your-games">Your Games</a>. Ask the Artisan for another idea, then choose <strong>Practice From Here</strong> to try it.</p>
+        <p>Over time, <a href="manual.html#mirror">The Mirror</a> shows which threats you keep missing against the computer. Tap a flagged move to see it on the board.</p>
+        <a class="btn ghost" href="opponents.html">Choose your opponent →</a>
+      </div>
+      <img src="screenshots/manual-review.jpg" width="900" height="1956" alt="The Artisan explains a defensive move in the iPhone game review" loading="lazy">
+    </section>
+  </main>
+  <footer><a class="more" href="index.html">← Lapilli Stones</a> &nbsp;·&nbsp; <a class="more" href="manual.html">User manual</a></footer>
+  <script src="book/rules.js?v=2"></script>
+  <script src="book/workbook.js?v=1"></script>
+  <script src="book/review.js?v=6"></script>
+  <script src="book/sample.js"></script>
+  <script src="learn.js"></script>
+</body>
+</html>

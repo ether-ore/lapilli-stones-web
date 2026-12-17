@@ -6,12 +6,12 @@
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="description" content="Build a line. Break theirs. A carefully made board game of five-in-a-row and capture for iPhone, iPad, and Mac — four measured opponents, correspondence play, and a study of your own. One purchase, no ads, no tracking.">
+  <meta name="description" content="Play five-in-a-row with captures on iPhone, iPad, and Mac. Get hints that explain why, replay a turning point, and track recurring mistakes in The Mirror.">
   <link rel="canonical" href="https://lapilli-stones.com/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Lapilli Stones">
   <meta property="og:title" content="Lapilli Stones — The Ancient Game of Five and Capture">
-  <meta property="og:description" content="Build a line. Break theirs. A carefully made board game of five-in-a-row and capture for iPhone, iPad, and Mac. One purchase, no ads, no tracking.">
+  <meta property="og:description" content="Play five-in-a-row with captures on iPhone, iPad, and Mac. Get hints that explain why, replay a turning point, and track recurring mistakes in The Mirror.">
   <meta property="og:url" content="https://lapilli-stones.com/">
   <meta property="og:image" content="https://lapilli-stones.com/share-card.jpg">
   <meta property="og:image:width" content="1200">
@@ -19,83 +19,27 @@
   <meta property="og:image:alt" content="Lapilli Stones — glass stones on a carved Roman board, with Vesuvius beyond">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Lapilli Stones — The Ancient Game of Five and Capture">
-  <meta name="twitter:description" content="Build a line. Break theirs. A carefully made board game of five-in-a-row and capture for iPhone, iPad, and Mac. One purchase, no ads, no tracking.">
+  <meta name="twitter:description" content="Play five-in-a-row with captures on iPhone, iPad, and Mac. Get hints that explain why, replay a turning point, and track recurring mistakes in The Mirror.">
   <meta name="twitter:image" content="https://lapilli-stones.com/share-card.jpg">
   <title>Lapilli Stones — The Ancient Game of Five and Capture</title>
+  <link rel="stylesheet" href="site.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap');
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --gold: #c9a84c; --gold-lt: #e8d5a3; --stone: #1a1510;
-      --stone-2: #221c15; --cream: #f5efe0; --body-tx: #ddd0bc;
-    }
-    html { scroll-behavior: smooth; }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-    }
-    body {
-      background: var(--stone); color: var(--cream);
-      font-family: 'EB Garamond', Georgia, serif;
-      font-size: 1.1rem; line-height: 1.75;
-    }
-    a:focus-visible, button:focus-visible {
-      outline: 2px solid var(--gold); outline-offset: 3px;
-    }
-
-    /* ── Navigation ── */
-    nav.top {
-      position: sticky; top: 0; z-index: 100;
-      display: flex; align-items: center; flex-wrap: wrap;
-      column-gap: 1.4rem; row-gap: 0.3rem;
-      padding: 0.75rem 1.4rem;
-      background: rgba(26,21,16,0.88);
-      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-      border-bottom: 1px solid rgba(201,168,76,0.2);
-      font-size: 0.85rem; letter-spacing: 0.05em;
-    }
-    nav.top .brand {
-      font-family: 'Cinzel', Georgia, serif; font-weight: 600;
-      letter-spacing: 0.16em; color: var(--gold-lt);
-      margin-right: auto; font-size: 0.85rem; text-decoration: none;
-    }
-    nav.top a { color: var(--gold); text-decoration: none;
-      border-bottom: 1px solid rgba(201,168,76,0.35); }
-    nav.top a:hover { border-bottom-color: var(--gold); }
-    .btn {
-      display: inline-block; font-family: 'Cinzel', Georgia, serif;
-      font-size: 0.85rem; letter-spacing: 0.1em;
-      padding: 0.62rem 1.35rem; border-radius: 2px;
-      background: var(--gold); color: #1a1510 !important;
-      text-decoration: none; border-bottom: none !important;
-      font-weight: 600;
-    }
-    .btn:hover { background: var(--gold-lt); }
-    .btn.ghost { background: transparent; color: var(--gold) !important;
-      border: 1px solid rgba(201,168,76,0.5); font-weight: 400; }
-    .btn.ghost:hover { border-color: var(--gold); background: rgba(201,168,76,0.07); }
-    @media (max-width: 640px) {
-      /* One clean line on phones: brand and the action. The pages
-         stay reachable through the sections and the footer. */
-      nav.top a:not(.brand):not(.btn) { display: none; }
-    }
-
     /* ── Hero ── */
+    .hero-art {
+      background: linear-gradient(to right, var(--stone) 12%, rgba(26,21,16,.9) 38%, rgba(26,21,16,.3)),
+        linear-gradient(to top, var(--stone), transparent 62%),
+        url("images/vesuvius-1600.jpg") right 32% / cover;
+    }
     header.hero {
-      display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: center; gap: 3rem 4.5rem;
+      display: grid; grid-template-columns: 1fr 1.2fr; align-items: center;
+      gap: 4.5rem; max-width: calc(1120px + 3rem); margin: 0 auto;
       padding: 4.2rem 1.5rem 4.6rem;
-      max-width: 1120px; margin: 0 auto;
     }
-    .hero-copy { max-width: 480px; }
-    .eyebrow {
-      font-family: 'Cinzel', Georgia, serif; font-size: 0.7rem;
-      letter-spacing: 0.3em; color: var(--gold);
-      text-transform: uppercase; margin: 0 0 1.3rem;
-    }
+    .hero-copy { min-width: 0; }
+    .hero-copy .kicker { margin-bottom: 1.3rem; }
     .hero-copy h1 {
       font-family: 'Cinzel', Georgia, serif; font-weight: 700;
-      font-size: clamp(2.6rem, 5.5vw, 3.9rem); line-height: 1.06;
+      font-size: clamp(2.6rem, 5.2vw, 3.9rem); line-height: 1.06;
       letter-spacing: 0.03em; color: var(--cream); margin: 0 0 1.2rem;
       text-wrap: balance;
     }
@@ -105,11 +49,11 @@
     }
     .hero-sub { font-size: 1.18rem; color: var(--body-tx);
       margin: 0 0 1.7rem; max-width: 42ch; }
-    .cta-row { display: flex; gap: 0.9rem; flex-wrap: wrap; align-items: center; }
+    .hero .btn { padding-inline: 1rem; letter-spacing: 0.06em; }
     .status { margin: 1.3rem 0 0; font-size: 0.92rem; color: var(--body-tx); }
     .status .dot { color: #79b356; }
     .status a, .finale .fine a { color: var(--gold); }
-    .composite { position: relative; width: min(600px, 88vw); margin-bottom: 1.5rem; }
+    .composite { position: relative; width: 100%; max-width: 600px; margin-bottom: 1.5rem; }
     .composite .mac {
       display: block; width: 100%; height: auto; border-radius: 10px;
       border: 1px solid rgba(201,168,76,0.35);
@@ -120,7 +64,21 @@
       border-radius: 14px; border: 2px solid rgba(201,168,76,0.5);
       box-shadow: 0 16px 44px rgba(0,0,0,0.85);
     }
-    @media (max-width: 720px) { .composite { margin-left: 5%; } }
+    @media (max-width: 880px) {
+      .hero-art { background: linear-gradient(var(--stone) 15%, rgba(26,21,16,.52), var(--stone)),
+        url("images/vesuvius-1000.jpg") center / cover; }
+      header.hero { grid-template-columns: 1fr; justify-items: center; gap: 2.6rem;
+        padding-block: 2.6rem; text-align: center; }
+      .hero .cta-row { justify-content: center; }
+      .hero-copy .kicker::before { display: none; }
+      .composite { width: 95%; margin-left: 5%; }
+    }
+    @media (max-width: 540px) {
+      .hero .cta-row { gap: 0.7rem; }
+      .hero .btn { width: 100%; }
+      .hero-sub { line-height: 1.5; margin-bottom: 1.3rem; }
+      .hero .status { margin-top: 1rem; }
+    }
 
     /* ── Proof and stats ── */
     .proof {
@@ -146,11 +104,6 @@
 
     /* ── Sections ── */
     section { max-width: 880px; margin: 0 auto; padding: 3.4rem 1.5rem 0.5rem; }
-    .kicker {
-      font-family: 'Cinzel', Georgia, serif; font-size: 0.7rem;
-      letter-spacing: 0.28em; color: var(--gold);
-      text-transform: uppercase; margin: 0 0 0.7rem;
-    }
     section h2 {
       font-family: 'Cinzel', Georgia, serif; font-size: 1.7rem;
       letter-spacing: 0.05em; color: var(--cream); margin: 0 0 0.4rem;
@@ -197,9 +150,9 @@
       border: 1px solid rgba(201,168,76,0.25); padding: 1.3rem 1.4rem;
       background: rgba(255,255,255,0.025);
     }
-    .card a, .more { color: var(--gold); text-decoration: none;
+    .card a { color: var(--gold); text-decoration: none;
       border-bottom: 1px solid rgba(201,168,76,0.4); }
-    .card a:hover, .more:hover { border-bottom-color: var(--gold); }
+    .card a:hover { border-bottom-color: var(--gold); }
     .more { display: inline-block; margin-top: 1.4rem; }
 
     .ladder { display: grid; gap: 0; border: 1px solid rgba(201,168,76,0.25); }
@@ -215,18 +168,39 @@
       .rung .line { flex-basis: 100%; }
     }
 
-    .loop {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 1.6rem;
+    /* Study the position, then follow the trend. */
+    .study-pair, .mirror { display: grid; grid-template-columns: 1fr 1fr;
+      align-items: center; gap: 3rem; }
+    .study-pair { margin: 1.7rem 0 0; }
+    .study-steps a:not(.btn) {
+      display: block; border-top: 1px solid rgba(201,168,76,.25);
+      padding: 1rem 0; text-decoration: none; color: var(--body-tx);
+      font-size: 1.05rem; line-height: 1.45;
     }
-    .loop figure { margin: 0; text-align: center; }
-    .loop img {
-      width: 100%; max-width: 240px; height: auto; border-radius: 14px;
-      border: 1px solid rgba(201,168,76,0.3);
-    }
-    .loop figcaption {
-      font-size: 0.85rem; color: var(--gold); opacity: 0.78;
-      margin-top: 0.55rem; line-height: 1.45;
+    .study-steps .btn { margin-top: .7rem; }
+    .study-steps b { display: block; font-size: 1.25rem; font-weight: 500; color: var(--gold-lt); }
+    .study-steps b::after { content: " →"; float: right; color: var(--gold); }
+    .study-steps a:hover b { color: var(--cream); }
+    .study-shots { display: flex; align-items: center; justify-content: center; padding-block: 1.7rem; }
+    .study-shots img { width: 54%; max-width: 215px; height: auto; border-radius: 1rem;
+      box-shadow: 0 1rem 2rem rgba(0,0,0,.55); border: 1px solid rgba(201,168,76,.35); }
+    .study-shots img:first-child { margin: -2rem -8% 2rem 0; }
+    .study-shots img:last-child { margin-top: 2rem; }
+    .mirror { padding-top: 4.2rem; }
+    .mirror .chart { display: block; overflow: hidden; aspect-ratio: 1.05;
+      border-radius: 14px; border: 1px solid rgba(201,168,76,.25); }
+    .mirror img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 32%; }
+    .mirror figcaption { text-align: center; color: var(--body-tx); margin: .6rem 0 0; font-size: .95rem; }
+    .mirror p + p { margin-top: .7rem; }
+    .mirror h2 em { display: block; }
+    .browser-tools { padding-top: 2.6rem; }
+    .browser-tools .cta-row { margin-top: 1.3rem; }
+    .browser-tools .more { margin-top: 0; }
+    @media (max-width: 720px) {
+      .study-pair, .mirror { grid-template-columns: 1fr; gap: 1.4rem; }
+      .study-shots { max-width: 360px; margin: auto; }
+      .mirror figure { order: 1; max-width: 420px; margin: auto; }
+      .mirror { padding-top: 2.6rem; }
     }
     .book {
       border: 1px solid rgba(201,168,76,0.25);
@@ -360,20 +334,21 @@
   <nav class="top">
     <a class="brand" href="#top">LAPILLI STONES</a>
     <a href="#play">How It Plays</a>
+    <a class="learn" href="learn.html">Learn<span> &amp; Improve</span></a>
     <a href="#guild">Opponents</a>
-    <a href="#study">Study</a>
     <a href="story.html">Story</a>
     <a class="btn" href="https://apps.apple.com/app/apple-store/id6786032500?pt=128811441&amp;ct=website&amp;mt=8">Pre-order</a>
   </nav>
 
-  <header class="hero" id="top">
+  <div class="hero-art" id="top">
+  <header class="hero">
     <div class="hero-copy">
-      <p class="eyebrow">A modern strategy game · An original Roman legend</p>
+      <p class="kicker">A strategy game that teaches you</p>
       <h1>Build a line. <em>Break theirs.</em></h1>
-      <p class="hero-sub">Place five stones in a row — or capture five enemy pairs before they can. Every move builds a threat. Every pair can become a trap.</p>
+      <p class="hero-sub">Line up five stones or capture five pairs. When a game slips away, go back to the move that mattered, see what you missed, and try a different reply.</p>
       <div class="cta-row">
         <a class="btn" href="https://apps.apple.com/app/apple-store/id6786032500?pt=128811441&amp;ct=website&amp;mt=8">Pre-order on the App Store</a>
-        <a class="btn ghost" href="#play">See how it plays ↓</a>
+        <a class="btn ghost" href="#study">How you improve ↓</a>
       </div>
       <p class="status"><span class="dot">●</span> Releases January 20, 2027 for iPhone, iPad, and Mac · <a href="https://testflight.apple.com/join/K7HAw4PP">Play the public beta now</a></p>
     </div>
@@ -384,6 +359,7 @@
            alt="The same game on iPhone">
     </div>
   </header>
+  </div>
 
   <div class="proof">
     <span>One purchase</span><span>No ads</span><span>No subscriptions</span><span>No tracking</span>
@@ -391,7 +367,7 @@
 
   <div class="stats">
     <div class="stat"><b>19 × 19</b><span>A board with room to scheme</span></div>
-    <div class="stat"><b>4 opponents</b><span>A guild, measured rung by rung</span></div>
+    <div class="stat"><b>4 opponents</b><span>From Novice to Artisan</span></div>
     <div class="stat"><b>4 rule sets</b><span>Standard, Keryo, and Tournament</span></div>
     <div class="stat"><b>Your pace</b><span>Solo, local, or by mail</span></div>
   </div>
@@ -435,8 +411,61 @@
             stroke="#e8d5a3" stroke-width="2" stroke-dasharray="4 4"/>
         </svg></div>
     </div>
-    <p class="after">Learn the basics in minutes. Spend years seeing what you missed.</p>
+    <p class="after">A single capture can break a line that looked unbeatable.</p>
     <p style="text-align:center; margin-top:0.6rem"><a class="more" href="manual.html">Read the full rules and manual →</a></p>
+  </section>
+
+  <section id="study">
+    <p class="kicker">Learning in the app</p>
+    <h2>Every game <em>is a lesson.</em></h2>
+    <p class="sub">That last stone made five. Could you have stopped it? Walk back through your own game and take the same turn again.</p>
+    <div class="study-pair">
+      <div class="study-steps">
+        <a href="manual.html#hints"><b>Understand a hint</b>
+          Turn on Explain Hints to see why a move works. Is it blocking a win, setting a trap, or buying time?</a>
+        <a href="manual.html#your-games"><b>Find the turning point</b>
+          Replay a finished game one move at a time. Ask the Artisan, your strongest opponent, what it would have played.</a>
+        <a href="manual.html#practice"><b>Try your other idea</b>
+          Choose <em>Practice From Here</em>. The position, turn, and captures come with you. Play both sides and see how the reply changes.</a>
+        <a href="#mirror"><b>See what keeps happening</b>
+          Follow a mistake across games and see whether you’re making it less often.</a>
+        <a class="btn" href="learn.html">Try a lesson in your browser →</a>
+      </div>
+      <div class="study-shots">
+        <img src="screenshots/manual-review.jpg" width="900" height="1956" loading="lazy"
+          alt="A finished game with a move slider and the Artisan’s alternative">
+        <img src="screenshots/manual-practice.jpg?v=5" width="900" height="1956" loading="lazy"
+          alt="The Practice Board showing why the suggested move wins">
+      </div>
+    </div>
+    <div class="book"><h3>A book that belongs beside the board</h3>
+      <p>The app includes a 160-page companion with strategy, annotated games, and fifteen problems you can open on the Practice Board.</p></div>
+  </section>
+
+  <section id="mirror" class="mirror">
+    <figure>
+      <a class="chart" href="manual.html#mirror"><img src="screenshots/manual-mirror.jpg" width="900" height="1956" loading="lazy"
+        alt="The Mirror in the app. In this example the trend in mistakes drops, then levels off. See the manual."></a>
+      <figcaption>A sample game history in The Mirror</figcaption>
+    </figure>
+    <div>
+      <p class="kicker">The Mirror · In the app</p>
+      <h2>You know how often you win. <em>Do you know why you lose?</em></h2>
+      <p>The Mirror tracks missed threats and capture opportunities in games against the computer. It counts mistakes per hundred moves, so you can compare short games with long ones.</p>
+      <p>Pick one habit to work on. Tap a flagged move to return to the board, then watch the trend as you play more games.</p>
+      <a class="more" href="manual.html#mirror">See what The Mirror measures →</a>
+    </div>
+  </section>
+
+  <section class="browser-tools">
+    <p class="kicker">Free in your browser</p>
+    <h2>Your games. <em>Your coaching workbook.</em></h2>
+    <p>Bring your completed standard games from Lapilli Stones or Pente.org. The web review turns missed chances into exercises you can solve, print, or take to the practice board. Your files stay in your browser.</p>
+    <div class="cta-row">
+      <a class="btn ghost" href="book/review.html#sample">Try the sample workbook</a>
+      <a class="more" href="book/review.html">Review my games →</a>
+      <a class="more" href="book/board.html">Practice board →</a>
+    </div>
   </section>
 
   <section>
@@ -455,38 +484,19 @@
 
   <section id="guild">
     <p class="kicker">An honest ladder</p>
-    <h2>Four opponents. <em>Four different conversations.</em></h2>
-    <p class="sub">Not four labels on the same machine. Each rung is measured against the one below it and tuned to teach a different lesson.</p>
+    <h2>Four opponents. <em>Four ways to grow.</em></h2>
+    <p class="sub">Choose a skill to work on. Each opponent has been measured against its neighbours, so you can step up when you’re ready.</p>
     <div class="ladder">
       <div class="rung"><span class="rn">I</span><span class="name">Novice</span>
-        <span class="line">Sees the immediate danger, forgives the human one.</span></div>
+        <span class="line">Spot an immediate win and learn when you need to block.</span></div>
       <div class="rung"><span class="rn">II</span><span class="name">Apprentice</span>
-        <span class="line">Looks past the move and begins collecting careless pairs.</span></div>
+        <span class="line">Protect exposed pairs and anticipate the next reply.</span></div>
       <div class="rung"><span class="rn">III</span><span class="name">Journeyman</span>
-        <span class="line">Sees several replies and makes a blunder feel expensive.</span></div>
+        <span class="line">Combine a capture with a fresh threat of your own.</span></div>
       <div class="rung"><span class="rn">IV</span><span class="name">Artisan</span>
-        <span class="line">Takes its time, reads deeply, and rarely returns the initiative.</span></div>
+        <span class="line">Plan several moves ahead and fight to keep the initiative.</span></div>
     </div>
     <a class="more" href="opponents.html">Meet the guild and see how it was measured →</a>
-  </section>
-
-  <section id="study">
-    <p class="kicker">A study of your own</p>
-    <h2>The game ends. <em>The learning begins.</em></h2>
-    <p class="sub">Lapilli does more than hand you a hint. It keeps the whole path from a played game to a better next one.</p>
-    <div class="loop">
-      <figure><img src="screenshots/manual-review.jpg" width="900" height="1956" loading="lazy"
-          alt="The walk-back: a reviewed position with the engine's one-line reading">
-        <figcaption>Walk any finished game move by move and find where the position turned.</figcaption></figure>
-      <figure><img src="screenshots/manual-practice.jpg?v=5" width="900" height="1956" loading="lazy"
-          alt="The Practice Board with a book problem loaded and the answer explained">
-        <figcaption>Open the book's problems on a real board, with hints that explain why.</figcaption></figure>
-      <figure><img src="screenshots/manual-mirror.jpg" width="900" height="1956" loading="lazy"
-          alt="The Mirror: a chart of repeated mistakes fading over time">
-        <figcaption>The Mirror charts the mistakes you repeat — and whether they are fading.</figcaption></figure>
-    </div>
-    <div class="book"><h3>A book that belongs beside the board</h3>
-      <p>History, vocabulary, strategy, annotated positions, and problems — a 160-page companion written for the same game you are holding, included inside the app.</p></div>
   </section>
 
   <section class="gallery">
@@ -583,7 +593,7 @@
 
   <section class="finale">
     <p class="kicker">On the App Store January 20, 2027</p>
-    <h2>Your next move <em>can wait for you.</em></h2>
+    <h2>What will you see <em>next time?</em></h2>
     <p class="sub">Lapilli Stones is available for pre-order now and arrives on iPhone, iPad, and Mac on January 20, 2027. Pre-order today and it downloads automatically on release day.</p>
     <div class="cta-row" style="justify-content:center">
       <a class="btn" href="https://apps.apple.com/app/apple-store/id6786032500?pt=128811441&amp;ct=website&amp;mt=8">Pre-order on the App Store</a>
@@ -595,7 +605,7 @@
     <div class="footer-logo">LAPILLI STONES</div>
     <p>lapilli-stones.com &nbsp;·&nbsp; The ancient game of five and capture</p>
     <br>
-    <p><a href="support.html">Support</a> &nbsp;·&nbsp; <a href="manual.html">User Manual</a> &nbsp;·&nbsp; <a href="story.html">The Story</a> &nbsp;·&nbsp; <a href="press.html">Press</a> &nbsp;·&nbsp; <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp; <a href="roadmap.html">What's Coming</a> &nbsp;·&nbsp; <a href="opponents.html">The Opponents</a> &nbsp;·&nbsp; <a href="testers.html">Beta Testers</a></p>
+    <p><a href="learn.html">Learn &amp; Improve</a> &nbsp;·&nbsp; <a href="support.html">Support</a> &nbsp;·&nbsp; <a href="manual.html">User Manual</a> &nbsp;·&nbsp; <a href="story.html">The Story</a> &nbsp;·&nbsp; <a href="press.html">Press</a> &nbsp;·&nbsp; <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp; <a href="roadmap.html">What's Coming</a> &nbsp;·&nbsp; <a href="opponents.html">The Opponents</a> &nbsp;·&nbsp; <a href="testers.html">Beta Testers</a></p>
     <br>
     <p style="font-size:0.75rem; opacity:0.4;">The game mechanics of Lapilli Stones derive from a documented tradition of five-in-a-row and custodial-capture games, known today as Pente® — a registered trademark of Hasbro, Inc., with which we are not affiliated.<br>
     The name and this presentation are original works.</p>

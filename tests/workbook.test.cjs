@@ -4,13 +4,38 @@ const vm = require('node:vm');
 const A = require('../book/review.js');
 const W = require('../book/workbook.js');
 const R = require('../book/rules.js');
-const { record, uiHarness } = require('./review-helpers.cjs');
+const { record, uiHarness, square, oracleMove, oracleWins } = require('./review-helpers.cjs');
+const sampleGames = require('../book/sample.js');
 const fixture = require('./fixtures/review-losses.json').savable;
 const coach = W.createCoach(R, A.createReviewTactics(R));
 const board = 'https://example.org/book/board.html';
 const missed = record('K10 A1 L10 A3 M10 A5 N10 A7 B1 A9 O10');
 const saved = record(fixture.moves, '[Winner "Second"]');
 const analyze = (text, who = 'You') => A.analyzeAll([A.parseAny(text, 'example')], who);
+
+test('the public sample opens with the saving capture and includes three playable topics', async () => {
+  const games = await Promise.all(sampleGames().map(async f => A.parseAny(await f.text(), f.name)));
+  assert.equal(A.pickMe(games), 'You');
+  const { lessons } = A.analyzeAll(games, A.pickMe(games));
+  assert.deepEqual(lessons.map(l => [l.kind, l.ply]), [['capture', 39], ['win', 9], ['prevent', 6]]);
+  for (const l of lessons) assert.ok(coach.check(l, l.answer).ok);
+  assert.equal(lessons[0].position, analyze(saved).lessons[0].position);
+});
+
+test('the lesson has three immediate threats and exactly one move that covers all of them', async () => {
+  const file = sampleGames()[0];
+  const [l] = analyze(await file.text()).lessons;
+  const pos = coach.start(l);
+  assert.deepEqual(oracleWins(pos, R.BLACK).map(square), ['M13', 'L10', 'Q10']);
+  const holds = [];
+  for (const [i, stone] of pos.board.entries()) {
+    if (stone) continue;
+    const after = oracleMove(pos, R.parseSquare(square(i)), pos.color);
+    if (after.winner || !oracleWins(after, R.BLACK).length) holds.push(square(i));
+  }
+  assert.deepEqual(holds, ['O9']);
+  assert.equal(l.answer, holds[0]);
+});
 
 test('workbook includes every game decision once, with alternative winning moves accepted', () => {
   const results = A.analyzeAll([missed, saved, record('K10 K10')].map(s => A.parseAny(s, 'duplicate')), 'You');

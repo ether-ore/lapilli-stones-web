@@ -793,7 +793,8 @@ function createReviewTactics(R) {
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.LapilliReview = api;
 
-  if (typeof document === 'undefined') return;   // Node: analysis API only
+  // The lesson page and Node only need the analysis API.
+  if (typeof document === 'undefined' || !document.getElementById('file')) return;
 
   // ============================ the page ============================
   require_ui(api);
@@ -825,7 +826,7 @@ function require_ui(A) {
     $('reportTools').hidden = true;
   }
 
-  async function ingestFiles(fileList) {
+  async function ingestFiles(fileList, sample = false) {
     const version = ++importVersion;
     loadedGames = []; skipped = 0;
     clearResult(); whoWrap.hidden = true; whoSel.innerHTML = ''; runBtn.disabled = true;
@@ -898,6 +899,7 @@ function require_ui(A) {
     const count = games.length - rejected.length;
     setStatus(`Loaded ${count} game${count === 1 ? '' : 's'}`
       + (skipped ? ` (${skipped} file(s) weren't game records)` : '') + '.' + rejectionText);
+    if (sample) analyze(true);
   }
 
   $('printBtn').addEventListener('click', () => window.print());
@@ -991,7 +993,9 @@ function require_ui(A) {
     setStatus('Player changed. Analyze the games to generate a new report.');
   });
 
-  runBtn.addEventListener('click', () => {
+  runBtn.addEventListener('click', () => analyze(false));
+
+  function analyze(sample) {
     const me = whoSel.value;
     const version = importVersion, games = loadedGames.slice();
     clearResult();
@@ -1005,14 +1009,21 @@ function require_ui(A) {
         report.innerHTML = renderReport(res);
         showWorkbook(res);
         $('reportTools').hidden = false;
-        setStatus(`Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${me}.`
+        setStatus((sample ? 'Sample report · ' : '') + `Analyzed ${res.n} game${res.n === 1 ? '' : 's'} as ${me}.`
           + (res.gate.rejected.length ? ` Excluded ${res.gate.rejected.length} invalid record(s); see the report.` : ''));
+        if (sample && res.lessons.length) workbook(false);
       } catch (e) {
         setStatus('Analysis error: ' + e.message);
       }
       runBtn.disabled = false;
     }, 20);
-  });
+  }
+
+  // Only load examples on a fresh page. A sample link opens separately so
+  // trying a lesson cannot discard a player's report or workbook progress.
+  if (window.location?.hash === '#sample' && window.lapilliSampleGames) {
+    ingestFiles(window.lapilliSampleGames(), true);
+  }
 
   // ---- board diagram (same look as the practice board, read-only) ----
   const SVG_NS = 'http://www.w3.org/2000/svg';
