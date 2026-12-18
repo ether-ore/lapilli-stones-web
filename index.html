@@ -196,6 +196,13 @@
     .browser-tools { padding-top: 2.6rem; }
     .browser-tools .cta-row { margin-top: 1.3rem; }
     .browser-tools .more { margin-top: 0; }
+    .rules-comparison {
+      border-block: 1px solid rgba(201,168,76,0.25);
+      padding-block: 1.7rem;
+    }
+    .rules-comparison p + p { margin-top: 0.7rem; }
+    .rules-comparison strong { color: var(--cream); font-weight: 500; }
+    .rules-comparison .notice { margin-top: 1.3rem; font-size: 0.95rem; line-height: 1.45; }
     @media (max-width: 720px) {
       .study-pair, .mirror { grid-template-columns: 1fr; gap: 1.4rem; }
       .study-shots { max-width: 360px; margin: auto; }
@@ -415,6 +422,19 @@
     <p style="text-align:center; margin-top:0.6rem"><a class="more" href="manual.html">Read the full rules and manual →</a></p>
   </section>
 
+  <section id="pente" class="browser-tools" aria-labelledby="pente-heading">
+    <div class="rules-comparison">
+      <h2 id="pente-heading">Already play Pente®?</h2>
+      <p><strong>You already know how to play Lapilli Stones.</strong> Standard mode follows the same basic two-player rules. Win by making a line of five or more stones or capturing five pairs. You can also play Keryo and Tournament variations.</p>
+      <p>Practice against four computer opponents, get hints that explain why a move works, and replay the turn that changed the game. Bring your completed standard games from Pente.org to build a personal coaching workbook in your browser.</p>
+      <div class="cta-row">
+        <a class="btn" href="book/review.html">Review your games</a>
+        <a class="more" href="learn.html">Try a practice lesson →</a>
+      </div>
+      <p class="notice">Pente is a registered trademark of Hasbro, Inc. Lapilli Stones is an independent game and is neither affiliated with nor endorsed by Hasbro.</p>
+    </div>
+  </section>
+
   <section id="study">
     <p class="kicker">Learning in the app</p>
     <h2>Every game <em>is a lesson.</em></h2>
@@ -607,8 +627,7 @@
     <br>
     <p><a href="learn.html">Learn &amp; Improve</a> &nbsp;·&nbsp; <a href="support.html">Support</a> &nbsp;·&nbsp; <a href="manual.html">User Manual</a> &nbsp;·&nbsp; <a href="story.html">The Story</a> &nbsp;·&nbsp; <a href="press.html">Press</a> &nbsp;·&nbsp; <a href="privacy.html">Privacy Policy</a> &nbsp;·&nbsp; <a href="roadmap.html">What's Coming</a> &nbsp;·&nbsp; <a href="opponents.html">The Opponents</a> &nbsp;·&nbsp; <a href="testers.html">Beta Testers</a></p>
     <br>
-    <p style="font-size:0.75rem; opacity:0.4;">The game mechanics of Lapilli Stones derive from a documented tradition of five-in-a-row and custodial-capture games, known today as Pente® — a registered trademark of Hasbro, Inc., with which we are not affiliated.<br>
-    The name and this presentation are original works.</p>
+    <p>The Lapilli Stones name and presentation are original works.</p>
   </footer>
 
   <script>

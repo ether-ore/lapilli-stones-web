@@ -41,6 +41,10 @@
     .facts { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.5rem; margin: 1rem 0; align-items: baseline; }
     .facts dt { color: var(--gold); font-size: 0.9rem; white-space: nowrap; }
     .facts dd { color: #ddd0bc; margin: 0; }
+    @media (max-width: 540px) {
+      .facts { grid-template-columns: 1fr; gap: 0; }
+      .facts dd { margin-bottom: 1rem; overflow-wrap: anywhere; }
+    }
     .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.5rem 0; }
     .shots img { width: 100%; height: auto; border: 2px solid rgba(201, 168, 76, 0.4); }
     .footer { margin-top: 3rem; font-size: 0.85rem; opacity: 0.6; }
@@ -86,7 +90,8 @@
     <dt>Business model</dt><dd>Pay once. No ads, no in-app purchases, no subscriptions, no data collection</dd>
     <dt>Modes</dt><dd>Vs. the computer (four tiers: Novice, Apprentice, Journeyman, Artisan), two players on one device, and asynchronous online play over Game Center</dd>
     <dt>Learning tools</dt><dd>Explained hints, game replays, a practice board, and The Mirror, which tracks recurring mistakes against the computer. A separate <a href="learn.html">free web companion</a> turns completed standard games into interactive coaching workbooks.</dd>
-    <dt>Rules</dt><dd>Standard, Keryo, and Tournament variants of the game known as Pente® (created by Gary Gabrel, 1977; gomoku/ninuki-renju lineage). Pente is a registered trademark of Hasbro, Inc., with which we are not affiliated.</dd>
+    <dt>Rules</dt><dd>Standard mode follows the same basic two-player rules as Pente®. Players win by making a line of five or more stones or capturing five pairs. Lapilli Stones also offers Keryo and Tournament variations.</dd>
+    <dt>Trademark</dt><dd>Pente is a registered trademark of Hasbro, Inc. Lapilli Stones is an independent game and is neither affiliated with nor endorsed by Hasbro.</dd>
     <dt>Release</dt><dd>January 20, 2027 — <a href="https://apps.apple.com/app/apple-store/id6786032500?pt=128811441&amp;ct=website&amp;mt=8">App Store</a>, pre-order open now</dd>
     <dt>Price</dt><dd>$4.99 (US), one purchase for iPhone, iPad, and Mac</dd>
     <dt>Beta</dt><dd><a href="https://testflight.apple.com/join/K7HAw4PP">Public beta on TestFlight</a>, open now</dd>
@@ -95,7 +100,7 @@
   </dl>
 
   <h2>The story</h2>
-  <p>The game is framed by an original work of historical fiction: glass drops from a Pompeii furnace, a scratched nineteen-line grid in the back of a thermopolium, and an eruption that preserved a game mid-play for two thousand years. The full story has <a href="story.html">its own page</a>. The game itself is the one the modern world knows as Pente — created by Gary Gabrel in 1977, its Keryo variant by champion Rollie Tesh in 1983 — presented under an original name because Pente® is Hasbro's registered trademark. The fiction is fiction, the game is real, and the <a href="story.html">story page</a> says both plainly.</p>
+  <p>In the back room of a Pompeii tavern, players set green and amber drops of glass on a grid scratched into a stone table. When Vesuvius erupts, the board and stones lie buried for two thousand years. <a href="story.html">The story of Lapilli Stones</a> pairs this original work of historical fiction with an account of the modern game’s origins.</p>
 
   <h2>Screenshots</h2>
   <div class="shots">
