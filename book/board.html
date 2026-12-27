@@ -95,15 +95,15 @@
 
   <details id="paste">
     <summary>Set up from a game record</summary>
-    <p class="help">Paste a game's moves in order: as the book writes them (1. K10 2. K8 … with captures in parentheses), as the app records them, or as Pente.org lists them (1. K10 - N10 2. N7 - L8 …). White moves first, as in the book. The board replays the game, captures and all, and leaves it in Play mode for the side to move.</p>
+    <p class="help">Paste moves from a standard game in book or Lapilli notation (1. K10 2. K8 …) or Pente.org notation (1. K10 - N10 2. N7 - L8 …). White moves first. The board replays the moves with pair captures and switches to Play. Choose Undo to step back one move at a time.</p>
     <textarea id="pasteText" rows="4" spellcheck="false" autocapitalize="characters" aria-label="Game record"></textarea>
     <div class="controls"><button type="button" class="act" id="pasteGo">Set up the position</button></div>
     <p id="pasteMsg" aria-live="polite"></p>
   </details>
 
-  <p class="help"><strong>Setup</strong> arranges a position: stones go wherever you tap, in the colour selected, and nothing is captured — for copying a diagram from the book. <strong>Play</strong> works a line out: a pair flanked on both ends comes off the board, and the colour passes to the other side after each stone. Tap the other colour any time to play the same side twice. <strong>Remove</strong> takes any single stone away, and <strong>Undo</strong> steps back through anything you did.</p>
-  <p class="help">Your board is kept in this browser between visits. Every position also has its own link — copy it to send a position to a friend, or to come back to it later.</p>
-  <p class="help">This board knows only where the stones are. The game itself — four computer opponents, play by correspondence, and the whole book built in — is <a href="../index.html">Lapilli Stones</a>, for iPhone, iPad, and Mac.</p>
+  <p class="help">In <strong>Setup</strong>, place either color freely. In <strong>Play</strong>, a move that brackets an opposing pair removes it and adds to your capture total. The color then switches. Choose either color to override the turn. <strong>Remove</strong> lifts one stone. <strong>Undo</strong> steps back through board changes.</p>
+  <p class="help">This web board lets you keep exploring after a win. It uses standard pair captures and allows free openings. In <a href="../manual.html#practice">Lapilli Stones</a>, you can practice from a recorded Keryo or Tournament game, try the book's problems and ask the Artisan for help.</p>
+  <p class="help">If browser storage is available, the board remembers your position between visits. Use <strong>Copy link to this position</strong> to share the stones, turn and capture totals. The link opens in Play mode and leaves out the move history.</p>
 
   <p class="footer"><a href="../learn.html">Learn &amp; Improve</a> &nbsp;·&nbsp; <a href="review.html">Review your games</a> &nbsp;·&nbsp; <a href="../index.html">Lapilli Stones</a> — the game that outlived a volcano.</p>
 
